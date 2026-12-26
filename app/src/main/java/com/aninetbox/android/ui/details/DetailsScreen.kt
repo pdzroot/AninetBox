@@ -171,7 +171,9 @@ fun DetailsScreen(id: String, onPlay: (String, String) -> Unit, onWatch: (String
                     Column {
                         SectionTitle("Official Streaming · Opens in app", null)
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(content.links, key = { it.url }) { link -> GlassButton(link.site) { onWatch(content.title, link.url) } }
+                            items(content.links, key = { it.url }) { link ->
+                                GlassButton(text = link.site, onClick = { onWatch(content.title, link.url) })
+                            }
                         }
                     }
                 }
