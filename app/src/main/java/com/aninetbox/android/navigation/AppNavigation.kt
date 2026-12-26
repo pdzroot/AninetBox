@@ -13,7 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.*
+import androidx.navigation.navArgument
 import com.aninetbox.android.domain.model.Category
 import com.aninetbox.android.domain.model.SortBy
 import com.aninetbox.android.ui.anime.ExploreScreen
@@ -30,6 +32,7 @@ import com.aninetbox.android.ui.profile.ProfileScreen
 import com.aninetbox.android.ui.search.SearchScreen
 import com.aninetbox.android.ui.settings.AboutScreen
 import com.aninetbox.android.ui.settings.SettingsScreen
+import com.aninetbox.android.ui.watch.OfficialWatchScreen
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 
@@ -41,6 +44,7 @@ object Routes {
     const val ABOUT = "about"
     fun details(id: String) = "details/${Uri.encode(id)}"
     fun player(contentId: String, episodeId: String) = "player/${Uri.encode(contentId)}/${Uri.encode(episodeId)}"
+    fun officialWatch(title: String, url: String) = "official-watch?title=${Uri.encode(title)}&url=${Uri.encode(url)}"
     fun browse(category: Category, sort: SortBy) = "browse/${category.name}/${sort.name}"
 }
 
@@ -53,7 +57,7 @@ fun AppNavigation() {
     LaunchedEffect(route) { Tab.entries.firstOrNull { it.route == route }?.let { selected = it } }
 
     val hazeState = remember { HazeState() }
-    val fullscreen = route?.startsWith("player") == true
+    val fullscreen = route?.startsWith("player") == true || route?.startsWith("official-watch") == true
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
 
     fun selectTab(tab: Tab) {
@@ -96,7 +100,22 @@ fun AppNavigation() {
                         ExploreScreen(open, category, sort, back)
                     }
                     composable("details/{id}") {
-                        DetailsScreen(it.arguments?.getString("id").orEmpty(), play, back)
+                        DetailsScreen(it.arguments?.getString("id").orEmpty(), play, { title, url ->
+                            nav.navigate(Routes.officialWatch(title, url))
+                        }, back)
+                    }
+                    composable(
+                        "official-watch?title={title}&url={url}",
+                        arguments = listOf(
+                            navArgument("title") { type = NavType.StringType },
+                            navArgument("url") { type = NavType.StringType },
+                        ),
+                    ) {
+                        OfficialWatchScreen(
+                            it.arguments?.getString("title").orEmpty(),
+                            it.arguments?.getString("url").orEmpty(),
+                            back,
+                        )
                     }
                     composable("player/{contentId}/{episodeId}") {
                         PlayerScreen(it.arguments?.getString("contentId").orEmpty(), it.arguments?.getString("episodeId").orEmpty(), back)

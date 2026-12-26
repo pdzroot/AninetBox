@@ -2,9 +2,7 @@ package com.aninetbox.android.ui.details
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -103,16 +101,8 @@ class DetailsViewModel(private val container: AppContainer, id: String) : ViewMo
     }
 }
 
-fun openExternal(context: Context, url: String) {
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    } catch (e: Exception) {
-        Toast.makeText(context, "No app can open this link.", Toast.LENGTH_SHORT).show()
-    }
-}
-
 @Composable
-fun DetailsScreen(id: String, onPlay: (String, String) -> Unit, onBack: () -> Unit) {
+fun DetailsScreen(id: String, onPlay: (String, String) -> Unit, onWatch: (String, String) -> Unit, onBack: () -> Unit) {
     val container = LocalContainer.current
     val context = LocalContext.current
     val vm = viewModel { DetailsViewModel(container, id) }
@@ -154,21 +144,24 @@ fun DetailsScreen(id: String, onPlay: (String, String) -> Unit, onBack: () -> Un
                         .firstNotNullOfOrNull { p -> content.episodes.firstOrNull { it.id == p.episodeId } }
                     val next = resume ?: content.episodes.firstOrNull { it.sources.isNotEmpty() }
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val link = content.links.firstOrNull()
                         when {
                             content.isPlayable && next != null ->
                                 GradientPlayButton(if (resume != null) "Resume" else "Play Now", { onPlay(content.id, next.id) }, Modifier.fillMaxWidth())
-                            link != null -> GradientPlayButton("Watch on ${link.site}", { openExternal(context, link.url) }, Modifier.fillMaxWidth())
-                            content.trailerUrl != null -> GradientPlayButton("Play Trailer", { openExternal(context, content.trailerUrl) }, Modifier.fillMaxWidth())
-                            !state.loading -> Text("No official streaming link is listed for this title.", color = Muted)
+                            content.links.isNotEmpty() -> {
+                                val link = content.links.first()
+                                GradientPlayButton("Watch in app · ${link.site}", { onWatch(content.title, link.url) }, Modifier.fillMaxWidth())
+                            }
+                            content.trailerUrl != null -> GradientPlayButton("Watch Trailer in app", { onWatch("${content.title} · Trailer", content.trailerUrl) }, Modifier.fillMaxWidth())
+                            !state.loading -> Text(
+                                "No official watch page is listed for this title. AniList provides title information, not video streams.",
+                                Modifier.padding(vertical = 8.dp), color = Muted,
+                            )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             val saved = myList.any { it.contentId == content.id }
                             GlassButton("My List", { vm.toggleList(content) }, Modifier.weight(1f), if (saved) Icons.Rounded.Check else Icons.Rounded.Add)
                             if (content.isPlayable && next != null) GlassButton("Download", { download(next) }, Modifier.weight(1f), Icons.Rounded.Download)
-                            else if (content.trailerUrl != null && link != null) {
-                                GlassButton("Trailer", { openExternal(context, content.trailerUrl) }, Modifier.weight(1f), Icons.Rounded.SmartDisplay)
-                            }
+                            else if (content.trailerUrl != null && content.links.isNotEmpty()) GlassButton("Trailer", { onWatch("${content.title} · Trailer", content.trailerUrl) }, Modifier.weight(1f), Icons.Rounded.SmartDisplay)
                         }
                     }
                 }
@@ -176,9 +169,9 @@ fun DetailsScreen(id: String, onPlay: (String, String) -> Unit, onBack: () -> Un
                 content.credit?.let { item { Text(it, Modifier.padding(horizontal = 16.dp), color = Muted, style = MaterialTheme.typography.labelSmall) } }
                 if (content.links.isNotEmpty()) item {
                     Column {
-                        SectionTitle("Official Streaming", null)
+                        SectionTitle("Official Streaming · Opens in app", null)
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(content.links, key = { it.url }) { GlassButton(it.site, { openExternal(context, it.url) }) }
+                            items(content.links, key = { it.url }) { link -> GlassButton(link.site) { onWatch(content.title, link.url) } }
                         }
                     }
                 }
@@ -191,7 +184,7 @@ fun DetailsScreen(id: String, onPlay: (String, String) -> Unit, onBack: () -> Un
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             SeasonSelector(ownSeasons.map { it.toString() to "Season $it" }, season.toString()) { season = it.toInt() }
                             content.episodes.filter { it.season == season }.forEach { episode ->
-                                EpisodeRow(content, episode, positions.firstOrNull { it.episodeId == episode.id }?.let { it.positionMs.toFloat() / it.durationMs }, onPlay, ::download) { vm.deleteVideo(episode) }
+                                EpisodeRow(content, episode, positions.firstOrNull { it.episodeId == episode.id }?.let { it.positionMs.toFloat() / it.durationMs }, onPlay, onWatch, ::download) { vm.deleteVideo(episode) }
                             }
                         }
                     }
@@ -201,7 +194,7 @@ fun DetailsScreen(id: String, onPlay: (String, String) -> Unit, onBack: () -> Un
                     if (content.episodes.isNotEmpty() && (content.episodes.size > 1 || content.type == ContentType.MY_VIDEO)) {
                         item { SectionTitle("Episodes", null) }
                         items(content.episodes, key = { it.id }) { episode ->
-                            EpisodeRow(content, episode, positions.firstOrNull { it.episodeId == episode.id }?.let { it.positionMs.toFloat() / it.durationMs }, onPlay, ::download) { vm.deleteVideo(episode) }
+                            EpisodeRow(content, episode, positions.firstOrNull { it.episodeId == episode.id }?.let { it.positionMs.toFloat() / it.durationMs }, onPlay, onWatch, ::download) { vm.deleteVideo(episode) }
                         }
                     } else if (content.episodes.isEmpty()) {
                         item { Text("No official episode links are listed yet.", Modifier.padding(horizontal = 16.dp), color = Muted) }
@@ -218,12 +211,14 @@ fun DetailsScreen(id: String, onPlay: (String, String) -> Unit, onBack: () -> Un
 @Composable
 private fun EpisodeRow(
     content: Content, episode: Episode, progress: Float?,
-    onPlay: (String, String) -> Unit, onDownload: (Episode) -> Unit, onDelete: () -> Unit,
+    onPlay: (String, String) -> Unit, onWatch: (String, String) -> Unit,
+    onDownload: (Episode) -> Unit, onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
     EpisodeCard(episode, progress, content.durationMin?.let { "$it min" }, {
         if (episode.sources.isNotEmpty()) onPlay(content.id, episode.id)
-        else episode.externalUrl?.let { openExternal(context, it) }
+        else episode.externalUrl?.let { onWatch("${content.title} · ${episode.title}", it) }
+            ?: Toast.makeText(context, "No official watch page is available for this episode.", Toast.LENGTH_SHORT).show()
     }) {
         if (episode.sources.isNotEmpty()) IconButton(onClick = { onDownload(episode) }) { Icon(Icons.Rounded.Download, "Download") }
         if (content.type == ContentType.MY_VIDEO) IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, "Remove video") }

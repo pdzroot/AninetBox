@@ -24,13 +24,14 @@ Actions → the run → Artifacts.
 ## Content and limits
 | Content | Source | Playback / download |
 |---|---|---|
-| Anime info, seasons, search | AniList GraphQL | Opens official sites and trailers |
+| Anime info, seasons, search | AniList GraphQL | Official provider pages and trailers open in the app's WebView; provider sign-in, region and playback restrictions still apply |
 | Free movies | Blender open films (CC BY) | In-app player, offline download |
 | My Videos | HTTPS links you add (Explore → My Videos → +) | In-app player, offline download |
 
 - `aninetboxapi.up.railway.app` is **not** used: it serves commercial titles from third-party hosts with no
   indication of a licence.
 - AniList has no episode list for many titles and no dub/sub data, so none is shown.
+- AniList watch links are provider web pages, not direct video files. AninetBox keeps them in its in-app WebView where the provider permits playback; it does not bypass DRM, sign-in, region blocks or embed restrictions.
 - TV Shows (live action) has no data source, so that category is omitted. Cast is not implemented.
 - The AniList URL is in `core/api/ApiConfig.kt`. AniList's terms restrict commercial use.
 

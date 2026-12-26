@@ -124,7 +124,7 @@ fun FeaturedBanner(items: List<Content>, inList: Set<String>, onOpen: (String) -
                 Text(item.description, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Color.White.copy(0.75f), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GradientPlayButton(if (item.isPlayable) "Play Now" else "Watch Now", { onOpen(item.id) })
+                    GradientPlayButton(if (item.isPlayable) "Play Now" else "View Details", { onOpen(item.id) })
                     val saved = item.id in inList
                     GlassButton("My List", { onToggleList(item) }, icon = if (saved) Icons.Rounded.Check else Icons.Rounded.Add)
                 }

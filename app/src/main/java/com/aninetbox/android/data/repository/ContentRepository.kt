@@ -100,6 +100,8 @@ class ContentRepository(
             .sortedBy { it.number }
         return media.toContent(titleLanguage()).copy(
             trailerUrl = media.trailer?.takeIf { it.site == "youtube" && it.id != null }?.let { "https://www.youtube.com/watch?v=${it.id}" },
+            // These are official provider pages, not direct video streams. The UI opens
+            // them in the app's WebView; they must never be passed to Media3 as sources.
             links = media.externalLinks.orEmpty()
                 .filter { it.type == "STREAMING" && it.site != null && it.url?.startsWith("http") == true }
                 .map { WatchLink(it.site!!, it.url!!.https()) }
