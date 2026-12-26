@@ -1,0 +1,140 @@
+package com.aninetbox.android.ui.home
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Image
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.aninetbox.android.LocalContainer
+import com.aninetbox.android.R
+import com.aninetbox.android.core.AppContainer
+import com.aninetbox.android.core.database.HistoryEntity
+import com.aninetbox.android.core.network.userMessage
+import com.aninetbox.android.data.datasource.OpenMovies
+import com.aninetbox.android.domain.model.*
+import com.aninetbox.android.navigation.Routes
+import com.aninetbox.android.ui.components.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+
+data class HomeState(val loading: Boolean = true, val feed: HomeFeed? = null, val error: String? = null, val recommended: List<Content> = emptyList())
+
+class HomeViewModel(private val container: AppContainer) : ViewModel() {
+    private val _state = MutableStateFlow(HomeState())
+    val state = _state.asStateFlow()
+    val history = container.library.history.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val myList = container.library.myList.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private var job: Job? = null
+
+    init {
+        viewModelScope.launch {
+            container.settings.settings.map { it.titleLanguage }.distinctUntilChanged().collect { load() }
+        }
+    }
+
+    fun load(force: Boolean = false) {
+        if (force) container.content.clearCache()
+        job?.cancel()
+        job = viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            try {
+                val feed = container.content.home()
+                _state.update { it.copy(loading = false, feed = feed) }
+                // Recommendations are optional: a failure here must not hide the home feed.
+                val recommended = runCatching { container.recommendations() }.getOrDefault(emptyList())
+                _state.update { it.copy(recommended = recommended) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(loading = false, error = e.userMessage()) }
+            }
+        }
+    }
+
+    fun toggleList(content: Content) = viewModelScope.launch {
+        container.library.toggleList(content, myList.value.any { it.contentId == content.id })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    onOpen: (String) -> Unit, onPlay: (String, String) -> Unit, onNavigate: (String) -> Unit,
+    onSearch: () -> Unit, onProfile: () -> Unit,
+) {
+    val container = LocalContainer.current
+    val vm = viewModel { HomeViewModel(container) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val history by vm.history.collectAsStateWithLifecycle()
+    val myList by vm.myList.collectAsStateWithLifecycle()
+    val feed = state.feed
+    val films = OpenMovies.all
+
+    Box(Modifier.fillMaxSize()) {
+        PullToRefreshBox(isRefreshing = state.loading && feed != null, onRefresh = { vm.load(true) }, modifier = Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomPadding.current)) {
+                item {
+                    when {
+                        feed != null -> FeaturedBanner(feed.trending.take(5), myList.map { it.contentId }.toSet(), onOpen) { vm.toggleList(it) }
+                        state.loading -> LoadingSkeleton(Modifier.fillMaxWidth().height(500.dp))
+                        else -> FeaturedBanner(films.take(3), myList.map { it.contentId }.toSet(), onOpen) { vm.toggleList(it) }
+                    }
+                }
+                state.error?.let { message -> item { ErrorState(message, { vm.load(true) }) } }
+                val watching = history.filter { it.progress < 0.95f }
+                if (watching.isNotEmpty()) item {
+                    HistoryRow("Continue Watching", watching, { onNavigate(Routes.CONTINUE) }) { onPlay(it.contentId, it.episodeId) }
+                }
+                if (feed == null && state.loading) items(3) {
+                    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        repeat(3) { LoadingSkeleton(Modifier.weight(1f).height(180.dp)) }
+                    }
+                }
+                fun browse(category: Category, sort: SortBy): () -> Unit = { onNavigate(Routes.browse(category, sort)) }
+                item { ContentCarousel("Trending Anime", feed?.trending.orEmpty(), onOpen, browse(Category.ALL, SortBy.TRENDING)) }
+                item { ContentCarousel("Popular Anime", feed?.popular.orEmpty(), onOpen, browse(Category.ANIME, SortBy.POPULAR)) }
+                item { ContentCarousel("Latest Anime", feed?.latest.orEmpty(), onOpen, browse(Category.ALL, SortBy.LATEST)) }
+                item { ContentCarousel("Anime Movies", feed?.animeMovies.orEmpty(), onOpen, browse(Category.ANIME_MOVIES, SortBy.POPULAR)) }
+                item { ContentCarousel("Free Movies", films, onOpen, browse(Category.MOVIES, SortBy.LATEST)) }
+                item { ContentCarousel("Web Series", feed?.webSeries.orEmpty(), onOpen, browse(Category.WEB_SERIES, SortBy.POPULAR)) }
+                if (history.isNotEmpty()) item {
+                    HistoryRow("Recently Watched", history.take(15), { onNavigate(Routes.HISTORY) }) { onOpen(it.contentId) }
+                }
+                item { ContentCarousel("Recommended for You", state.recommended, onOpen) }
+            }
+        }
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(44.dp))
+            Text("AninetBox", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, "Search") }
+            IconButton(onClick = onProfile) { Icon(Icons.Rounded.AccountCircle, "Profile") }
+        }
+    }
+}
+
+@Composable
+private fun HistoryRow(title: String, items: List<HistoryEntity>, onViewAll: () -> Unit, onClick: (HistoryEntity) -> Unit) {
+    Column {
+        SectionTitle(title, onViewAll)
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(items, key = { it.contentId }) {
+                PremiumPosterCard(it.title, it.poster, it.episodeLabel, { onClick(it) }, Modifier.width(124.dp), progress = it.progress)
+            }
+        }
+    }
+}
