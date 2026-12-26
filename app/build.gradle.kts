@@ -20,10 +20,19 @@ android {
         applicationId = "com.aninetbox.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        // GitHub's run number makes every CI build a newer version, so updates install over old ones.
+        val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = build
+        versionName = "1.0.$build"
     }
     signingConfigs {
+        // Committed on purpose so every debug build has the same signature. Not for store releases.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (keystoreFile.exists()) create("release") {
             storeFile = rootProject.file(keystore.getProperty("storeFile"))
             storePassword = keystore.getProperty("storePassword")
