@@ -4,7 +4,13 @@ enum class ContentType(val label: String) {
     ANIME("Anime"), ANIME_MOVIE("Anime Movie"), MOVIE("Movie"), WEB_SERIES("Web Series"), MY_VIDEO("My Video")
 }
 
-data class VideoSource(val name: String, val url: String)
+data class SubtitleTrack(val label: String, val language: String?, val url: String)
+data class VideoSource(
+    val name: String,
+    val url: String,
+    val isHls: Boolean = false,
+    val subtitles: List<SubtitleTrack> = emptyList(),
+)
 data class WatchLink(val site: String, val url: String)
 data class SeasonRef(val contentId: String, val label: String, val year: Int?)
 
@@ -39,6 +45,8 @@ data class Content(
     val seasons: List<SeasonRef> = emptyList(),
 ) {
     val isPlayable: Boolean get() = episodes.any { it.sources.isNotEmpty() }
+    /** True when the title can be played internally (either direct sources or AninetBox API stream resolution). */
+    val canStreamInternally: Boolean get() = isPlayable || (id.startsWith("al-") && episodes.isNotEmpty())
 }
 
 data class ContentPage(val items: List<Content>, val hasNext: Boolean)

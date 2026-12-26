@@ -135,17 +135,22 @@ class PlayerViewModel(
                 val current = found.episodes.firstOrNull { it.id == episodeId } ?: error("Episode not found.")
                 content = found
                 episode = current
-                sources = if (offlineItem != null) listOf(VideoSource("Downloaded", ""))
-                else current.sources.filter { it.url.startsWith("https://") }
-                if (sources.isEmpty()) error("No playable source for this episode.")
+                sources = when {
+                    offlineItem != null -> listOf(VideoSource("Downloaded", ""))
+                    current.sources.isNotEmpty() -> current.sources.filter { it.url.startsWith("https://") }
+                    contentId.startsWith("al-") -> container.content.resolveEpisodeSources(contentId, current)
+                    else -> emptyList()
+                }
+                if (sources.isEmpty()) error("No playable stream found for this episode.")
                 val index = found.episodes.indexOf(current)
+                val isStreamableSeries = contentId.startsWith("al-")
                 _state.update {
                     PlayerUiState(
                         title = found.title,
                         label = container.library.episodeLabel(found, current),
                         servers = sources.map { s -> s.name },
-                        hasPrevious = found.episodes.getOrNull(index - 1)?.sources?.isNotEmpty() == true,
-                        hasNext = found.episodes.getOrNull(index + 1)?.sources?.isNotEmpty() == true,
+                        hasPrevious = found.episodes.getOrNull(index - 1)?.let { ep -> isStreamableSeries || ep.sources.isNotEmpty() } == true,
+                        hasNext = found.episodes.getOrNull(index + 1)?.let { ep -> isStreamableSeries || ep.sources.isNotEmpty() } == true,
                         speed = settings.speed,
                     )
                 }
@@ -177,7 +182,26 @@ class PlayerViewModel(
 
     private fun startSource(index: Int, position: Long) {
         activeSource = index
-        val item = offlineItem ?: MediaItem.fromUri(sources[index].url)
+        val source = sources[index]
+        val item = offlineItem ?: MediaItem.Builder()
+            .setUri(source.url)
+            .apply {
+                if (source.isHls || source.url.contains(".m3u8", ignoreCase = true) || source.url.contains("/api/proxy/m3u8", ignoreCase = true)) {
+                    setMimeType(MimeTypes.APPLICATION_M3U8)
+                }
+                if (source.subtitles.isNotEmpty()) {
+                    setSubtitleConfigurations(
+                        source.subtitles.map { sub ->
+                            MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(sub.url))
+                                .setLabel(sub.label)
+                                .setLanguage(sub.language)
+                                .setMimeType(if (sub.url.contains(".srt", ignoreCase = true)) MimeTypes.APPLICATION_SUBRIP else MimeTypes.TEXT_VTT)
+                                .build()
+                        },
+                    )
+                }
+            }
+            .build()
         _state.update { it.copy(error = null, buffering = true) }
         player.setMediaItem(item, position)
         player.prepare()

@@ -6,12 +6,17 @@ import com.aninetbox.android.core.database.MyVideoEntity
 import com.aninetbox.android.core.network.AppJson
 import com.aninetbox.android.data.datasource.OpenMovies
 import com.aninetbox.android.domain.model.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 class ContentRepository(
     private val api: AniListApi,
@@ -19,6 +24,10 @@ class ContentRepository(
     private val titleLanguage: suspend () -> String,
 ) {
     private val cache = ConcurrentHashMap<String, Pair<Long, JsonObject>>()
+    private val streamClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .build()
 
     val myVideos: Flow<List<Content>> = dao.myVideos().map { groupVideos(it) }
 
@@ -90,7 +99,7 @@ class ContentRepository(
         val seasons = seasonsOf(media)
         val seasonNumber = seasons.indexOfFirst { it.contentId == id }.let { if (it < 0) 1 else it + 1 }
         val numberPattern = Regex("""Episode\s+(\d+)""", RegexOption.IGNORE_CASE)
-        val episodes = media.streamingEpisodes.orEmpty()
+        val streamingEps = media.streamingEpisodes.orEmpty()
             .filter { it.url?.startsWith("http") == true }
             .mapIndexed { index, dto ->
                 val title = dto.title?.takeIf { it.isNotBlank() } ?: "Episode ${index + 1}"
@@ -98,6 +107,15 @@ class ContentRepository(
                 Episode("$id-$number-$index", seasonNumber, number, title, dto.thumbnail, externalUrl = dto.url?.https())
             }
             .sortedBy { it.number }
+        val fallbackPoster = media.bannerImage ?: media.coverImage?.extraLarge ?: media.coverImage?.large
+        val episodes = when {
+            streamingEps.isNotEmpty() -> streamingEps
+            media.format == "MOVIE" -> listOf(Episode("$id-1", 1, 1, "Full Movie", fallbackPoster))
+            (media.episodes ?: 0) > 0 -> (1..media.episodes!!.coerceAtMost(200)).map { n ->
+                Episode("$id-$n", seasonNumber, n, "Episode $n", fallbackPoster)
+            }
+            else -> listOf(Episode("$id-1", seasonNumber, 1, "Episode 1", fallbackPoster))
+        }
         return media.toContent(titleLanguage()).copy(
             trailerUrl = media.trailer?.takeIf { it.site == "youtube" && it.id != null }?.let { "https://www.youtube.com/watch?v=${it.id}" },
             // These are official provider pages, not direct video streams. The UI opens
@@ -154,6 +172,70 @@ class ContentRepository(
                     Episode("own-video-${it.id}", it.season, it.episode, "Episode ${it.episode}", poster, listOf(VideoSource("Server 1", it.url)))
                 },
             )
+        }
+
+    /** Resolves playable HLS/multi-server streams from the AninetBox API for an AniList title. */
+    suspend fun resolveEpisodeSources(contentId: String, episode: Episode, audio: String = "ja"): List<VideoSource> =
+        withContext(Dispatchers.IO) {
+            val anilistId = contentId.removePrefix("al-").toIntOrNull()
+                ?: error("Unsupported title ID for streaming.")
+            val url = "${ApiConfig.STREAM_BASE_URL}/api/anime/play?anilistId=$anilistId&episode=${episode.number}&audio=$audio"
+            val request = Request.Builder().url(url).get().build()
+            val body = streamClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) error("Stream server returned HTTP ${response.code}.")
+                response.body?.string().orEmpty()
+            }
+            if (body.isBlank()) error("Empty response from stream server.")
+            val dto = AppJson.decodeFromString(AnimePlayResponseDto.serializer(), body)
+            if (!dto.success) error(dto.error ?: dto.message ?: "No stream available for this episode.")
+
+            val resolved = mutableListOf<VideoSource>()
+            val seen = mutableSetOf<String>()
+
+            fun normalizeUrl(raw: String?): String? {
+                val u = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+                return when {
+                    u.startsWith("https://") -> u
+                    u.startsWith("http://") -> u.replaceFirst("http://", "https://")
+                    u.startsWith("/") -> "${ApiConfig.STREAM_BASE_URL}$u"
+                    else -> null
+                }
+            }
+
+            fun parseSubs(subs: List<StreamSubtitleDto>): List<SubtitleTrack> =
+                subs.mapNotNull { s ->
+                    val subUrl = normalizeUrl(s.url ?: s.src ?: s.file) ?: return@mapNotNull null
+                    SubtitleTrack(
+                        label = s.label ?: s.language ?: s.lang ?: "Subtitle",
+                        language = s.lang ?: s.language,
+                        url = subUrl,
+                    )
+                }
+
+            fun addSource(name: String, rawUrl: String?, isHls: Boolean, subs: List<StreamSubtitleDto>) {
+                val full = normalizeUrl(rawUrl) ?: return
+                if (!seen.add(full)) return
+                val detectedHls = isHls || full.contains(".m3u8", ignoreCase = true) || full.contains("/api/proxy/m3u8", ignoreCase = true)
+                resolved += VideoSource(name, full, detectedHls, parseSubs(subs))
+            }
+
+            val servers = (dto.allServers.ifEmpty { dto.sources })
+            servers.forEachIndexed { idx, s ->
+                val baseName = s.name ?: s.serverName ?: s.server ?: "Server ${idx + 1}"
+                val meta = listOfNotNull(s.type?.uppercase(), s.quality).distinct().joinToString(" ")
+                val label = if (meta.isNotBlank() && !baseName.contains(meta, ignoreCase = true)) "$baseName · $meta" else baseName
+                val chosenUrl = s.videoUrl ?: s.m3u8 ?: s.url ?: s.directUrl
+                addSource(label, chosenUrl, s.isHls == true, s.subtitles)
+            }
+
+            // Ensure top-level primary stream URL is included if not already present.
+            val primary = dto.fullM3u8 ?: dto.streamUrl ?: dto.m3u8 ?: dto.url
+            if (primary != null) {
+                val primaryName = dto.serverName ?: dto.server ?: "Primary Server"
+                addSource(primaryName, primary, true, dto.subtitles)
+            }
+
+            resolved
         }
 
     private fun String.https() = replaceFirst("http://", "https://")

@@ -1,0 +1,65 @@
+package com.aninetbox.android.core.api
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class StreamAudioTrackDto(
+    val id: String? = null,
+    val name: String? = null,
+    val label: String? = null,
+    val lang: String? = null,
+)
+
+@Serializable
+data class StreamSubtitleDto(
+    val url: String? = null,
+    val src: String? = null,
+    val file: String? = null,
+    val lang: String? = null,
+    val label: String? = null,
+    val language: String? = null,
+)
+
+@Serializable
+data class StreamServerDto(
+    val id: String? = null,
+    val server: String? = null,
+    val name: String? = null,
+    val serverName: String? = null,
+    val type: String? = null,
+    val audio: String? = null,
+    val videoUrl: String? = null,
+    val m3u8: String? = null,
+    val directUrl: String? = null,
+    val url: String? = null,
+    val quality: String? = null,
+    val isHls: Boolean? = null,
+    val audioTracks: List<StreamAudioTrackDto> = emptyList(),
+    val subtitles: List<StreamSubtitleDto> = emptyList(),
+    val hasDub: Boolean? = null,
+)
+
+@Serializable
+data class AnimePlayResponseDto(
+    val success: Boolean = false,
+    val error: String? = null,
+    val message: String? = null,
+    val title: String? = null,
+    val anilistId: Int? = null,
+    val malId: Int? = null,
+    val episode: Int? = null,
+    val audio: String? = null,
+    val hasDub: Boolean? = null,
+    val server: String? = null,
+    val serverName: String? = null,
+    val streamUrl: String? = null,
+    val url: String? = null,
+    val m3u8: String? = null,
+    val fullM3u8: String? = null,
+    val m3u8Endpoint: String? = null,
+    val fullM3u8Endpoint: String? = null,
+    val audioTracks: List<StreamAudioTrackDto> = emptyList(),
+    val subtitles: List<StreamSubtitleDto> = emptyList(),
+    val allServers: List<StreamServerDto> = emptyList(),
+    val sources: List<StreamServerDto> = emptyList(),
+)

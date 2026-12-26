@@ -142,18 +142,18 @@ fun DetailsScreen(id: String, onPlay: (String, String) -> Unit, onWatch: (String
                 item {
                     val resume = positions.filter { it.positionMs < it.durationMs * 0.95 }
                         .firstNotNullOfOrNull { p -> content.episodes.firstOrNull { it.id == p.episodeId } }
-                    val next = resume ?: content.episodes.firstOrNull { it.sources.isNotEmpty() }
+                    val next = resume ?: content.episodes.firstOrNull { it.sources.isNotEmpty() } ?: content.episodes.firstOrNull()
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         when {
-                            content.isPlayable && next != null ->
+                            content.canStreamInternally && next != null ->
                                 GradientPlayButton(if (resume != null) "Resume" else "Play Now", { onPlay(content.id, next.id) }, Modifier.fillMaxWidth())
+                            content.trailerUrl != null -> GradientPlayButton("Watch Trailer in app", { onWatch("${content.title} · Trailer", content.trailerUrl) }, Modifier.fillMaxWidth())
                             content.links.isNotEmpty() -> {
                                 val link = content.links.first()
                                 GradientPlayButton("Watch in app · ${link.site}", { onWatch(content.title, link.url) }, Modifier.fillMaxWidth())
                             }
-                            content.trailerUrl != null -> GradientPlayButton("Watch Trailer in app", { onWatch("${content.title} · Trailer", content.trailerUrl) }, Modifier.fillMaxWidth())
                             !state.loading -> Text(
-                                "No official watch page is listed for this title. AniList provides title information, not video streams.",
+                                "No stream or official watch page is listed for this title.",
                                 Modifier.padding(vertical = 8.dp), color = Muted,
                             )
                         }
@@ -161,7 +161,7 @@ fun DetailsScreen(id: String, onPlay: (String, String) -> Unit, onWatch: (String
                             val saved = myList.any { it.contentId == content.id }
                             GlassButton("My List", { vm.toggleList(content) }, Modifier.weight(1f), if (saved) Icons.Rounded.Check else Icons.Rounded.Add)
                             if (content.isPlayable && next != null) GlassButton("Download", { download(next) }, Modifier.weight(1f), Icons.Rounded.Download)
-                            else if (content.trailerUrl != null && content.links.isNotEmpty()) GlassButton("Trailer", { onWatch("${content.title} · Trailer", content.trailerUrl) }, Modifier.weight(1f), Icons.Rounded.SmartDisplay)
+                            else if (content.trailerUrl != null) GlassButton("Trailer", { onWatch("${content.title} · Trailer", content.trailerUrl) }, Modifier.weight(1f), Icons.Rounded.SmartDisplay)
                         }
                     }
                 }
@@ -218,9 +218,9 @@ private fun EpisodeRow(
 ) {
     val context = LocalContext.current
     EpisodeCard(episode, progress, content.durationMin?.let { "$it min" }, {
-        if (episode.sources.isNotEmpty()) onPlay(content.id, episode.id)
+        if (episode.sources.isNotEmpty() || content.id.startsWith("al-")) onPlay(content.id, episode.id)
         else episode.externalUrl?.let { onWatch("${content.title} · ${episode.title}", it) }
-            ?: Toast.makeText(context, "No official watch page is available for this episode.", Toast.LENGTH_SHORT).show()
+            ?: Toast.makeText(context, "No stream is available for this episode.", Toast.LENGTH_SHORT).show()
     }) {
         if (episode.sources.isNotEmpty()) IconButton(onClick = { onDownload(episode) }) { Icon(Icons.Rounded.Download, "Download") }
         if (content.type == ContentType.MY_VIDEO) IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, "Remove video") }
