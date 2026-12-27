@@ -190,6 +190,85 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                     }
                 }
 
+                // Previous / Play-Pause / Next quick control row above action pills.
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(Color(0xFF1F2233))
+                                .clickable(enabled = state.hasPrevious) { vm.previous() }
+                                .padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Rounded.SkipPrevious,
+                                "Previous",
+                                tint = if (state.hasPrevious) Color.White else Color.White.copy(0.3f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                "Previous",
+                                color = if (state.hasPrevious) Color.White else Color.White.copy(0.3f),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                        Row(
+                            Modifier
+                                .weight(1.2f)
+                                .clip(CircleShape)
+                                .background(AccentBrush)
+                                .clickable { vm.togglePlay() }
+                                .padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                if (state.playing) "Pause" else "Play",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                if (state.playing) "Pause" else "Play",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            )
+                        }
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(Color(0xFF1F2233))
+                                .clickable(enabled = state.hasNext) { vm.next() }
+                                .padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Next",
+                                color = if (state.hasNext) Color.White else Color.White.copy(0.3f),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                Icons.Rounded.SkipNext,
+                                "Next",
+                                tint = if (state.hasNext) Color.White else Color.White.copy(0.3f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+
                 // Horizontal scrollable action pills row.
                 item {
                     LazyRow(
