@@ -257,6 +257,10 @@ class PlayerViewModel(
     fun seekTo(position: Long) = player.seekTo(position)
     fun rewind() = player.seekBack()
     fun forward() = player.seekForward()
+    fun skipIntro() {
+        val dur = player.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
+        player.seekTo((player.currentPosition + 85_000L).coerceAtMost(dur))
+    }
 
     fun retry() {
         val current = episode
@@ -311,6 +315,10 @@ class PlayerViewModel(
         val current = episode ?: return
         val pos = player.currentPosition.coerceAtLeast(0)
         _state.update { it.copy(selectedAudio = audioCode, buffering = true, error = null, statusText = "Switching audio...") }
+        // Tell ExoPlayer to prefer the selected audio track on multi-audio HLS streams.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguage(audioCode)
+            .build()
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             try {

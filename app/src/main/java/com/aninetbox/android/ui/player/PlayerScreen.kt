@@ -190,80 +190,71 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                     }
                 }
 
-                // Previous / Play-Pause / Next quick control row above action pills.
+                // Skip Intro button on left + icon-only Previous / Play-Pause / Next row above action pills.
                 item {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        // Left-side Skip Intro (+85s) button.
                         Row(
                             Modifier
-                                .weight(1f)
                                 .clip(CircleShape)
                                 .background(Color(0xFF1F2233))
-                                .clickable(enabled = state.hasPrevious) { vm.previous() }
-                                .padding(vertical = 10.dp),
-                            horizontalArrangement = Arrangement.Center,
+                                .clickable { vm.skipIntro() }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(Icons.Rounded.FastForward, "Skip Intro", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Text("Skip", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        // Icon-only Previous / Play-Pause / Next.
+                        Box(
+                            Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF1F2233))
+                                .clickable(enabled = state.hasPrevious) { vm.previous() },
+                            contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 Icons.Rounded.SkipPrevious,
                                 "Previous",
                                 tint = if (state.hasPrevious) Color.White else Color.White.copy(0.3f),
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                "Previous",
-                                color = if (state.hasPrevious) Color.White else Color.White.copy(0.3f),
-                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.size(22.dp),
                             )
                         }
-                        Row(
+                        Box(
                             Modifier
-                                .weight(1.2f)
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .background(AccentBrush)
-                                .clickable { vm.togglePlay() }
-                                .padding(vertical = 10.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
+                                .clickable { vm.togglePlay() },
+                            contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 if (state.playing) "Pause" else "Play",
                                 tint = Color.White,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                if (state.playing) "Pause" else "Play",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                modifier = Modifier.size(26.dp),
                             )
                         }
-                        Row(
+                        Box(
                             Modifier
-                                .weight(1f)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF1F2233))
-                                .clickable(enabled = state.hasNext) { vm.next() }
-                                .padding(vertical = 10.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
+                                .clickable(enabled = state.hasNext) { vm.next() },
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                "Next",
-                                color = if (state.hasNext) Color.White else Color.White.copy(0.3f),
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                            Spacer(Modifier.width(4.dp))
                             Icon(
                                 Icons.Rounded.SkipNext,
                                 "Next",
                                 tint = if (state.hasNext) Color.White else Color.White.copy(0.3f),
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(22.dp),
                             )
                         }
                     }
