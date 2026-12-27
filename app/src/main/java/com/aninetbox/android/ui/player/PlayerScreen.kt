@@ -192,12 +192,15 @@ fun PlayerScreen(
             // Top 16:9 actual video playback surface.
             videoSurface(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
 
-            // Details, action pills, range chips, and 2-column episode grid below player.
+            // Details, action pills, Servers, Audio, Seasons, and 2-column episode grid below player.
             val isMovie = contentId.startsWith("tmdb-movie-") || contentId.startsWith("open-")
             val episodes = state.episodes
-            val chunkSize = 50
-            val chunks = remember(episodes) { episodes.chunked(chunkSize) }
-            val activeChunk = chunks.getOrNull(selectedRange.coerceIn(0, (chunks.size - 1).coerceAtLeast(0))).orEmpty()
+            val seasons = remember(episodes) { episodes.map { it.season }.distinct().sorted() }
+            var activeSeason by remember(seasons) { mutableStateOf(state.seasonNumber.takeIf { it in seasons } ?: seasons.firstOrNull() ?: 1) }
+            val seasonEpisodes = remember(episodes, activeSeason) {
+                if (seasons.size > 1) episodes.filter { it.season == activeSeason } else episodes
+            }
+            val activeChunk = seasonEpisodes
             val rows = remember(activeChunk) { activeChunk.chunked(2) }
 
             LazyColumn(
@@ -238,76 +241,6 @@ fun PlayerScreen(
                     }
                 }
 
-                // Icon-only Previous / Play-Pause / Next on LEFT + Skip Intro (+85s) on RIGHT (episodic content only).
-                if (!isMovie) item {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // Left: Icon-only Previous / Play-Pause / Next.
-                        Box(
-                            Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF1F2233))
-                                .clickable(enabled = state.hasPrevious) { vm.previous() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.SkipPrevious,
-                                "Previous",
-                                tint = if (state.hasPrevious) Color.White else Color.White.copy(0.3f),
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                        Box(
-                            Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(AccentBrush)
-                                .clickable { vm.togglePlay() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                if (state.playing) "Pause" else "Play",
-                                tint = Color.White,
-                                modifier = Modifier.size(26.dp),
-                            )
-                        }
-                        Box(
-                            Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF1F2233))
-                                .clickable(enabled = state.hasNext) { vm.next() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.SkipNext,
-                                "Next",
-                                tint = if (state.hasNext) Color.White else Color.White.copy(0.3f),
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        // Right: Skip Intro (+85s) button.
-                        Row(
-                            Modifier
-                                .clip(CircleShape)
-                                .background(Color(0xFF1F2233))
-                                .clickable { vm.skipIntro() }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(Icons.Rounded.FastForward, "Skip Intro", tint = Color.White, modifier = Modifier.size(18.dp))
-                            Text("Skip", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
-
                 // Horizontal scrollable action pills row.
                 item {
                     LazyRow(
@@ -342,8 +275,8 @@ fun PlayerScreen(
                     }
                 }
 
-                // Movie Player: clean "Servers :" pill row matching reference screenshot (no extra warning text or fake comments).
-                if (isMovie && state.servers.isNotEmpty()) {
+                // Servers row above Audio: Auto + real API servers.
+                if (state.servers.isNotEmpty()) {
                     item {
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -351,21 +284,39 @@ fun PlayerScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             item {
-                                Text("Servers :", color = Color.White, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
+                                Text("Servers:", color = Muted, style = MaterialTheme.typography.labelMedium)
+                            }
+                            item {
+                                val autoSelected = state.manualServer == null
+                                Box(
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(if (autoSelected) Color.White else Color(0xFF1F2233))
+                                        .clickable { vm.selectServer(null) }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                ) {
+                                    Text(
+                                        "Auto",
+                                        color = if (autoSelected) Color.Black else Color.White,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
                             }
                             items(state.servers.size) { index ->
-                                val active = (state.manualServer ?: 0) == index
+                                val active = state.manualServer == index
                                 Box(
                                     Modifier
                                         .clip(CircleShape)
                                         .background(if (active) Color.White else Color(0xFF1F2233))
                                         .clickable { vm.selectServer(index) }
-                                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
                                 ) {
                                     Text(
                                         state.servers[index],
                                         color = if (active) Color.Black else Color.White,
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                     )
                                 }
                             }
@@ -412,26 +363,25 @@ fun PlayerScreen(
                     }
                 }
 
-                // Range chips (e.g. 1-50, 51-63) when anime has more than 50 episodes.
-                if (chunks.size > 1) {
+                // Real Season selector row below Audio (replaces 1-50 / 51-100 chunk chips).
+                if (!isMovie && seasons.size > 1) {
                     item {
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            items(chunks.size) { index ->
-                                val start = index * chunkSize + 1
-                                val end = (start + chunks[index].size - 1)
-                                val selected = index == selectedRange
+                            items(seasons) { s ->
+                                val selected = s == activeSeason
                                 Box(
                                     Modifier
                                         .clip(CircleShape)
                                         .background(if (selected) Color.White else Color(0xFF1D1F2E))
-                                        .clickable { selectedRange = index }
-                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                        .clickable { activeSeason = s }
+                                        .padding(horizontal = 16.dp, vertical = 7.dp),
                                 ) {
                                     Text(
-                                        "$start–$end",
+                                        "Season $s",
                                         color = if (selected) Color.Black else Color.White,
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
@@ -672,8 +622,14 @@ private fun PlayerControls(
     val context = LocalContext.current
     val activity = context as? Activity
     var scrub by remember { mutableStateOf<Float?>(null) }
-    var showSettings by remember { mutableStateOf(false) }
+    var popover by remember { mutableStateOf(PopoverPage.NONE) }
     var muted by remember { mutableStateOf(false) }
+    var subSize by remember { mutableStateOf("M") }
+    var subBg by remember { mutableStateOf("None") }
+    var subColorIdx by remember { mutableStateOf(0) }
+    var volumeBoost by remember { mutableStateOf(100) }
+    var autoSkipIntro by remember { mutableStateOf(false) }
+    var autoSkipOutro by remember { mutableStateOf(false) }
     val paddingModifier = if (landscape) Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 10.dp) else Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
 
     Box(
@@ -683,7 +639,7 @@ private fun PlayerControls(
             .then(paddingModifier),
     ) {
         // Subtle top-left back button for navigation.
-        Control(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = { showSettings = false; onBack() })
+        Control(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = { popover = PopoverPage.NONE; onBack() })
 
         // Center translucent glass Prev · Play/Pause · Next controls matching reference screenshot.
         if (state.error == null && !state.buffering) {
@@ -743,9 +699,10 @@ private fun PlayerControls(
             }
         }
 
-        // Settings Popover Menu matching reference screenshot.
-        if (showSettings) {
-            val activeServerName = state.servers.getOrNull(state.manualServer ?: 0) ?: "Auto"
+        // Inline Glass Popover Menus (all sub-pages stay inside the player box — no giant AlertDialog).
+        if (popover != PopoverPage.NONE) {
+            val activeServerIdx = state.manualServer ?: 0
+            val activeServerName = state.servers.getOrNull(activeServerIdx) ?: "Auto"
             val subStatus = if (state.text.any { it.selected }) "On" else "Off"
             val realAudioLabel = state.audio.firstOrNull { it.selected }?.label
                 ?: when (state.selectedAudio) {
@@ -755,27 +712,194 @@ private fun PlayerControls(
                     "te" -> "Telugu"
                     else -> "Japanese"
                 }
+            val subServers = state.servers.mapIndexed { i, n -> i to n }.filter { !it.second.contains("DUB", ignoreCase = true) }
+            val dubServers = state.servers.mapIndexed { i, n -> i to n }.filter { it.second.contains("DUB", ignoreCase = true) }
+
             Column(
                 Modifier
                     .align(Alignment.BottomEnd)
                     .padding(bottom = 58.dp)
-                    .width(if (landscape) 300.dp else 260.dp)
+                    .width(if (landscape) 310.dp else 268.dp)
+                    .heightIn(max = if (landscape) 260.dp else 190.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF0E0F18).copy(alpha = 0.94f))
+                    .background(Color(0xFF0E0F18).copy(alpha = 0.95f))
                     .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
                     .padding(vertical = 6.dp),
             ) {
-                SettingsMenuRow(Icons.Rounded.Dns, "Server Route", activeServerName) {
-                    showSettings = false; onMenu(Menu.SERVER)
-                }
-                SettingsMenuRow(Icons.Rounded.Headset, "Audio & Subtitles", "$realAudioLabel · $subStatus") {
-                    showSettings = false; onMenu(Menu.AUDIO)
-                }
-                SettingsMenuRow(Icons.Rounded.HighQuality, "Quality", "Auto") {
-                    showSettings = false; onMenu(Menu.QUALITY)
-                }
-                SettingsMenuRow(Icons.Rounded.Tune, "Preferences", "${state.speed}x") {
-                    showSettings = false; onMenu(Menu.SPEED)
+                when (popover) {
+                    PopoverPage.MAIN -> {
+                        SettingsMenuRow(Icons.Rounded.Dns, "Server Route", activeServerName) { popover = PopoverPage.SERVER_ROUTE }
+                        SettingsMenuRow(Icons.Rounded.Headset, "Audio & Subtitles", "$realAudioLabel · $subStatus") { popover = PopoverPage.AUDIO_SUBS }
+                        SettingsMenuRow(Icons.Rounded.HighQuality, "Quality", "Auto") { popover = PopoverPage.QUALITY }
+                        SettingsMenuRow(Icons.Rounded.Tune, "Preferences", "${state.speed}x · $volumeBoost%") { popover = PopoverPage.PREFERENCES }
+                    }
+                    PopoverPage.SERVER_ROUTE -> {
+                        PopoverHeader("Server Route") { popover = PopoverPage.MAIN }
+                        SettingsMenuRow(Icons.Rounded.Subtitles, "Sub", "${subServers.size} servers") { popover = PopoverPage.SUB_SERVERS }
+                        SettingsMenuRow(Icons.Rounded.RecordVoiceOver, "Dub", "${dubServers.size} servers") { popover = PopoverPage.DUB_SERVERS }
+                    }
+                    PopoverPage.SUB_SERVERS, PopoverPage.DUB_SERVERS -> {
+                        val isDub = popover == PopoverPage.DUB_SERVERS
+                        val list = if (isDub) dubServers else subServers
+                        PopoverHeader(if (isDub) "Dub Servers" else "Sub Servers") { popover = PopoverPage.SERVER_ROUTE }
+                        LazyColumn(Modifier.fillMaxWidth()) {
+                            items(list) { (idx, name) ->
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { vm.selectServer(idx); popover = PopoverPage.NONE }
+                                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (idx == activeServerIdx) {
+                                        Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                    }
+                                    Text(name, color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(if (isDub) "Dub" else "Sub", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                    PopoverPage.AUDIO_SUBS -> {
+                        PopoverHeader("Audio & Subtitles") { popover = PopoverPage.MAIN }
+                        val langs = listOf("en" to "English", "ja" to "Japanese", "hi" to "Hindi", "ta" to "Tamil", "te" to "Telugu")
+                        Row(Modifier.fillMaxWidth().weight(1f, fill = false).padding(horizontal = 10.dp)) {
+                            LazyColumn(Modifier.weight(1f)) {
+                                item { Text("AUDIO", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(6.dp)) }
+                                items(langs) { (code, label) ->
+                                    val selected = state.selectedAudio == code
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (selected) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+                                            .clickable { vm.selectAudio(code); popover = PopoverPage.NONE }
+                                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        if (selected) { Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(13.dp)); Spacer(Modifier.width(4.dp)) }
+                                        Text(label, color = Color.White, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.1f)))
+                            LazyColumn(Modifier.weight(1f).padding(start = 6.dp)) {
+                                item { Text("SUBTITLES", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(6.dp)) }
+                                item {
+                                    val offSelected = state.text.none { it.selected }
+                                    Text(
+                                        "Off",
+                                        color = if (offSelected) Color.White else Muted,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.fillMaxWidth().clickable { vm.subtitlesOff(); popover = PopoverPage.NONE }.padding(8.dp),
+                                    )
+                                }
+                                items(state.text) { track ->
+                                    Text(
+                                        track.label,
+                                        color = if (track.selected) Color.White else Muted,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.fillMaxWidth().clickable { vm.selectTrack(track); popover = PopoverPage.NONE }.padding(8.dp),
+                                    )
+                                }
+                            }
+                        }
+                        SettingsMenuRow(Icons.Rounded.Settings, "Subtitle style...", "") { popover = PopoverPage.SUBTITLE_STYLE }
+                    }
+                    PopoverPage.SUBTITLE_STYLE -> {
+                        PopoverHeader("Subtitle Style") { popover = PopoverPage.AUDIO_SUBS }
+                        val colors = listOf(Color.White, Color(0xFFFFC857), Color(0xFF38BDF8), Color(0xFF4ADE80), Color(0xFFF472B6))
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(0.6f)).padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("Sample Subtitles", color = colors[subColorIdx], style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("S", "M", "L", "XL").forEach { sz ->
+                                    Box(
+                                        Modifier.weight(1f).clip(CircleShape).background(if (subSize == sz) Color.White.copy(0.24f) else Color(0xFF1F2233)).clickable { subSize = sz }.padding(vertical = 4.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) { Text(sz, color = Color.White, style = MaterialTheme.typography.labelSmall) }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                colors.forEachIndexed { idx, c ->
+                                    Box(
+                                        Modifier.size(22.dp).clip(CircleShape).background(c)
+                                            .then(if (subColorIdx == idx) Modifier.border(2.dp, Color.White, CircleShape) else Modifier)
+                                            .clickable { subColorIdx = idx },
+                                    )
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("None", "Blur", "Solid").forEach { bg ->
+                                    Box(
+                                        Modifier.weight(1f).clip(CircleShape).background(if (subBg == bg) Color.White.copy(0.24f) else Color(0xFF1F2233)).clickable { subBg = bg }.padding(vertical = 4.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) { Text(bg, color = Color.White, style = MaterialTheme.typography.labelSmall) }
+                                }
+                            }
+                        }
+                    }
+                    PopoverPage.QUALITY -> {
+                        PopoverHeader("Quality") { popover = PopoverPage.MAIN }
+                        LazyColumn {
+                            item {
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { vm.autoQuality(); popover = PopoverPage.NONE }.padding(horizontal = 14.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Auto", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                            items(state.video.sortedByDescending { it.height }) { track ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { vm.selectTrack(track); popover = PopoverPage.NONE }.padding(horizontal = 14.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (track.selected) { Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)) }
+                                    Text(track.label, color = Color.White, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                    }
+                    PopoverPage.PREFERENCES -> {
+                        PopoverHeader("Preferences") { popover = PopoverPage.MAIN }
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Playback Speed", color = Muted, style = MaterialTheme.typography.labelSmall)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                items(listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)) { s ->
+                                    val active = state.speed == s
+                                    Box(
+                                        Modifier.clip(CircleShape).background(if (active) Color.White else Color(0xFF1F2233)).clickable { vm.setSpeed(s) }.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    ) { Text("${s}x", color = if (active) Color.Black else Color.White, style = MaterialTheme.typography.labelSmall) }
+                                }
+                            }
+                            Text("Volume Boost", color = Muted, style = MaterialTheme.typography.labelSmall)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                items(listOf(100, 125, 150, 175, 200)) { v ->
+                                    val active = volumeBoost == v
+                                    Box(
+                                        Modifier.clip(CircleShape).background(if (active) Color.White else Color(0xFF1F2233)).clickable { volumeBoost = v }.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    ) { Text("$v%", color = if (active) Color.Black else Color.White, style = MaterialTheme.typography.labelSmall) }
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Auto Skip Intro", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                                Switch(checked = autoSkipIntro, onCheckedChange = { autoSkipIntro = it }, modifier = Modifier.height(24.dp))
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Auto Skip Outro", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                                Switch(checked = autoSkipOutro, onCheckedChange = { autoSkipOutro = it }, modifier = Modifier.height(24.dp))
+                            }
+                        }
+                    }
+                    PopoverPage.NONE -> Unit
                 }
             }
         }
@@ -853,14 +977,31 @@ private fun PlayerControls(
                             }
                         }
                     }
-                    Control(Icons.Rounded.ClosedCaption, "Subtitles") { showSettings = false; onMenu(Menu.SUBTITLES) }
-                    Control(Icons.Rounded.Settings, "Settings") { showSettings = !showSettings }
+                    Control(Icons.Rounded.ClosedCaption, "Subtitles") {
+                        popover = if (popover == PopoverPage.AUDIO_SUBS) PopoverPage.NONE else PopoverPage.AUDIO_SUBS
+                    }
+                    Control(Icons.Rounded.Settings, "Settings") {
+                        popover = if (popover == PopoverPage.NONE) PopoverPage.MAIN else PopoverPage.NONE
+                    }
                     Control(if (landscape) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, "Fullscreen") {
-                        showSettings = false; onRotate()
+                        popover = PopoverPage.NONE; onRotate()
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PopoverHeader(title: String, onBack: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.size(28.dp)) {
+            Icon(Icons.Rounded.ChevronLeft, "Back", tint = Color.White, modifier = Modifier.size(18.dp))
+        }
+        Text(title, color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
     }
 }
 
