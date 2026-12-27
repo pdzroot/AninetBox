@@ -69,6 +69,27 @@ fun SettingsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit) {
             val latestClean = result.first.removePrefix("v")
             if (latestClean != BuildConfig.VERSION_NAME && latestClean.isNotBlank()) {
                 updateInfo = result
+                // Post a real system notification for the available update when permitted.
+                runCatching {
+                    val nm = context.getSystemService(android.app.NotificationManager::class.java)
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        nm.createNotificationChannel(
+                            android.app.NotificationChannel("updates", "App Updates", android.app.NotificationManager.IMPORTANCE_DEFAULT),
+                        )
+                    }
+                    val openIntent = android.app.PendingIntent.getActivity(
+                        context, 0, Intent(Intent.ACTION_VIEW, Uri.parse(result.second)),
+                        android.app.PendingIntent.FLAG_IMMUTABLE,
+                    )
+                    val notif = androidx.core.app.NotificationCompat.Builder(context, "updates")
+                        .setSmallIcon(com.aninetbox.android.R.drawable.ic_download)
+                        .setContentTitle("AninetBox Update Available (${result.first})")
+                        .setContentText("Tap to download and install the latest version.")
+                        .setContentIntent(openIntent)
+                        .setAutoCancel(true)
+                        .build()
+                    nm.notify(2001, notif)
+                }
             } else if (!silentIfLatest) {
                 Toast.makeText(context, "You are on the latest version (${BuildConfig.VERSION_NAME})", Toast.LENGTH_SHORT).show()
             }
