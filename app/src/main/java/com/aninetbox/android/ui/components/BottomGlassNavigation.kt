@@ -26,7 +26,7 @@ import dev.chrisbanes.haze.hazeEffect
 
 /** The five destinations, in this fixed order. Labels are for screen readers only and are never drawn. */
 enum class Tab(val route: String, val description: String) {
-    HOME("home", "Home"), ANIME("anime", "Anime"), SEARCH("search", "Search"), DOWNLOAD("downloads", "Download"), PROFILE("profile", "Profile")
+    HOME("home", "Home"), MOVIES("movies", "Movies & TV"), ANIME("anime", "Anime"), DOWNLOAD("downloads", "Download"), PROFILE("profile", "Profile")
 }
 
 private val BarShape = RoundedCornerShape(28.dp)
@@ -82,8 +82,8 @@ fun BottomGlassNavigation(selected: Tab, hazeState: HazeState, onSelect: (Tab) -
                 Icon(
                     when (tab) {
                         Tab.HOME -> Icons.Outlined.Home
-                        Tab.ANIME -> Icons.Outlined.Movie
-                        Tab.SEARCH -> Icons.Outlined.Search
+                        Tab.MOVIES -> Icons.Outlined.Movie
+                        Tab.ANIME -> Icons.Outlined.LiveTv
                         Tab.DOWNLOAD -> Icons.Outlined.FileDownload
                         Tab.PROFILE -> Icons.Outlined.PersonOutline
                     },

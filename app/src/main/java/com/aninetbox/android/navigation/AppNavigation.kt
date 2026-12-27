@@ -37,6 +37,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 
 object Routes {
+    const val SEARCH = "search"
     const val HISTORY = "history"
     const val CONTINUE = "continue"
     const val MY_LIST = "mylist"
@@ -84,11 +85,12 @@ fun AppNavigation() {
                     enterTransition = { fadeIn(tween(250)) + scaleIn(tween(250), initialScale = 0.97f) },
                     exitTransition = { fadeOut(tween(180)) },
                 ) {
-                    composable(Tab.HOME.route) { HomeScreen(open, play, go, { selectTab(Tab.SEARCH) }, { selectTab(Tab.PROFILE) }) }
-                    composable(Tab.ANIME.route) { ExploreScreen(open) }
-                    composable(Tab.SEARCH.route) { SearchScreen(open) }
+                    composable(Tab.HOME.route) { HomeScreen(open, play, go, { go(Routes.SEARCH) }, { selectTab(Tab.PROFILE) }) }
+                    composable(Tab.MOVIES.route) { ExploreScreen(open, Category.MOVIES) }
+                    composable(Tab.ANIME.route) { ExploreScreen(open, Category.ANIME) }
                     composable(Tab.DOWNLOAD.route) { DownloadsScreen(play) }
                     composable(Tab.PROFILE.route) { ProfileScreen(go, { selectTab(Tab.DOWNLOAD) }) }
+                    composable(Routes.SEARCH) { SearchScreen(open) }
                     composable(Routes.HISTORY) { HistoryScreen(false, play, back) }
                     composable(Routes.CONTINUE) { HistoryScreen(true, play, back) }
                     composable(Routes.MY_LIST) { MyListScreen(open, back) }

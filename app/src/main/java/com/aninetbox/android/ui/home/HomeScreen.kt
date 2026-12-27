@@ -90,8 +90,17 @@ fun HomeScreen(
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomPadding.current)) {
                 item {
                     when {
-                        feed != null -> FeaturedBanner(feed.trending.take(5), myList.map { it.contentId }.toSet(), onOpen) { vm.toggleList(it) }
-                        state.loading -> LoadingSkeleton(Modifier.fillMaxWidth().height(500.dp))
+                        feed != null -> {
+                            val mixedHero = buildList {
+                                feed.trending.firstOrNull()?.let(::add)
+                                feed.animeMovies.firstOrNull()?.let(::add)
+                                feed.webSeries.firstOrNull()?.let(::add)
+                                feed.trending.getOrNull(1)?.let(::add)
+                                films.firstOrNull()?.let(::add)
+                            }.distinctBy { it.id }
+                            FeaturedBanner(mixedHero, myList.map { it.contentId }.toSet(), onOpen) { vm.toggleList(it) }
+                        }
+                        state.loading -> LoadingSkeleton(Modifier.fillMaxWidth().height(300.dp))
                         else -> FeaturedBanner(films.take(3), myList.map { it.contentId }.toSet(), onOpen) { vm.toggleList(it) }
                     }
                 }
@@ -118,11 +127,47 @@ fun HomeScreen(
                 item { ContentCarousel("Recommended for You", state.recommended, onOpen) }
             }
         }
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(44.dp))
-            Text("AninetBox", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, "Search") }
-            IconButton(onClick = onProfile) { Icon(Icons.Rounded.AccountCircle, "Profile") }
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(38.dp))
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
+                    append("Aninet")
+                    pop()
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.Color(0xFFA78BFA), fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
+                    append("Box")
+                    pop()
+                },
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+            TopBarIconButton(Icons.Rounded.Search, "Search", onSearch)
+            TopBarIconButton(Icons.Rounded.History, "History") { onNavigate(Routes.HISTORY) }
+            TopBarIconButton(Icons.Rounded.Settings, "Settings") { onNavigate(Routes.SETTINGS) }
+            TopBarIconButton(Icons.Rounded.Person, "Profile", onProfile)
+        }
+    }
+}
+
+@Composable
+private fun TopBarIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = androidx.compose.ui.graphics.Color(0xFF1A1B2E).copy(alpha = 0.9f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f)),
+        modifier = Modifier.size(38.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, description, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(19.dp))
         }
     }
 }
