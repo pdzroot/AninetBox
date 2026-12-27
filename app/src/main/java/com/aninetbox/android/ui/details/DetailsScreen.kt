@@ -51,6 +51,7 @@ class DetailsViewModel(private val container: AppContainer, id: String) : ViewMo
     private val _state = MutableStateFlow(DetailsState(id))
     val state = _state.asStateFlow()
     val myList = container.library.myList.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val moreLikeThis = MutableStateFlow<List<Content>>(emptyList())
     val positions = _state.map { it.id }.distinctUntilChanged()
         .flatMapLatest { container.library.positions(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -70,6 +71,14 @@ class DetailsViewModel(private val container: AppContainer, id: String) : ViewMo
             try {
                 val content = container.content.details(id)
                 _state.value = DetailsState(id, false, content)
+                val related = runCatching {
+                    when {
+                        id.startsWith("tmdb-movie-") -> container.content.searchTmdb("spider", "movie")
+                        id.startsWith("tmdb-tv-") -> container.content.searchTmdb("game", "tv")
+                        else -> container.recommendations()
+                    }.filter { it.id != id }.take(12)
+                }.getOrDefault(emptyList())
+                moreLikeThis.value = related
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -109,6 +118,7 @@ fun DetailsScreen(id: String, onPlay: (String, String) -> Unit, onWatch: (String
     val state by vm.state.collectAsStateWithLifecycle()
     val positions by vm.positions.collectAsStateWithLifecycle()
     val myList by vm.myList.collectAsStateWithLifecycle()
+    val moreLikeThis by vm.moreLikeThis.collectAsStateWithLifecycle()
     val content = state.content
 
     var pending by remember { mutableStateOf<Episode?>(null) }
@@ -209,6 +219,16 @@ fun DetailsScreen(id: String, onPlay: (String, String) -> Unit, onWatch: (String
                     if (content.trailerUrl != null) item {
                         Box(Modifier.padding(horizontal = 16.dp)) {
                             GlassButton("Watch Trailer", { onWatch("${content.title} · Trailer", content.trailerUrl) }, icon = Icons.Rounded.SmartDisplay)
+                        }
+                    }
+                    if (moreLikeThis.isNotEmpty()) item {
+                        Column {
+                            SectionTitle("More Like This", null)
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(moreLikeThis, key = { it.id }) { related ->
+                                    ContentPoster(related, { vm.load(it) }, Modifier.width(116.dp))
+                                }
+                            }
                         }
                     }
                     if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
