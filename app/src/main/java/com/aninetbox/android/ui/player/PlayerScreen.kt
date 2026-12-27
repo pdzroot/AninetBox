@@ -635,72 +635,92 @@ private fun PlayerControls(
     state: PlayerUiState, vm: PlayerViewModel, landscape: Boolean,
     onBack: () -> Unit, onRotate: () -> Unit, onMenu: (Menu) -> Unit,
 ) {
+    val context = LocalContext.current
+    val activity = context as? Activity
     var scrub by remember { mutableStateOf<Float?>(null) }
-    val paddingModifier = if (landscape) Modifier.safeDrawingPadding().padding(12.dp) else Modifier.padding(8.dp)
-    Box(Modifier.fillMaxSize().background(if (state.error == null) Color.Black.copy(0.38f) else Color.Transparent).then(paddingModifier)) {
-        Row(Modifier.align(Alignment.TopStart).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Control(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
-            if (landscape) {
-                Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
-                    Text(state.title, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(state.label, color = Color.White.copy(0.7f), style = MaterialTheme.typography.labelSmall)
-                }
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            Control(Icons.Rounded.Speed, "Speed") { onMenu(Menu.SPEED) }
-            if (state.video.size > 1) Control(Icons.Rounded.HighQuality, "Quality") { onMenu(Menu.QUALITY) }
-            if (state.audio.size > 1) Control(Icons.Rounded.Audiotrack, "Audio") { onMenu(Menu.AUDIO) }
-            if (state.text.isNotEmpty()) Control(Icons.Rounded.ClosedCaption, "Subtitles") { onMenu(Menu.SUBTITLES) }
-            if (state.servers.size > 1) Control(Icons.Rounded.Dns, "Server") { onMenu(Menu.SERVER) }
-        }
-        if (state.error == null && !state.buffering) Row(
-            Modifier.align(Alignment.Center),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (landscape) 14.dp else 8.dp),
-        ) {
-            Control(Icons.Rounded.Replay10, "Back 10 seconds") { vm.rewind() }
+    var showSettings by remember { mutableStateOf(false) }
+    var muted by remember { mutableStateOf(false) }
+    val paddingModifier = if (landscape) Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 10.dp) else Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(if (state.error == null) Color.Black.copy(0.28f) else Color.Transparent)
+            .then(paddingModifier),
+    ) {
+        // Subtle top-left back button for navigation.
+        Control(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = { showSettings = false; onBack() })
+
+        // Center translucent glass Play/Pause circle matching reference screenshot.
+        if (state.error == null && !state.buffering) {
             Box(
-                Modifier.size(if (landscape) 64.dp else 52.dp).clip(CircleShape).background(AccentBrush).clickable { vm.togglePlay() },
+                Modifier
+                    .align(Alignment.Center)
+                    .size(if (landscape) 64.dp else 54.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.52f))
+                    .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                    .clickable { vm.togglePlay() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     "Play or pause",
                     tint = Color.White,
-                    modifier = Modifier.size(if (landscape) 36.dp else 30.dp),
+                    modifier = Modifier.size(if (landscape) 34.dp else 28.dp),
                 )
             }
-            Control(Icons.Rounded.Forward10, "Forward 10 seconds") { vm.forward() }
         }
-        Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+
+        // Settings Popover Menu matching reference screenshot.
+        if (showSettings) {
+            val activeServerName = state.servers.getOrNull(state.manualServer ?: 0) ?: "Auto"
+            val subStatus = if (state.text.any { it.selected }) "On" else "Off"
+            val audioLabel = when (state.selectedAudio) {
+                "hi" -> "Hindi"
+                "en" -> "English"
+                "ta" -> "Tamil"
+                "te" -> "Telugu"
+                else -> "Japanese"
+            }
+            Column(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 58.dp)
+                    .width(if (landscape) 300.dp else 260.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF0E0F18).copy(alpha = 0.94f))
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                    .padding(vertical = 6.dp),
+            ) {
+                SettingsMenuRow(Icons.Rounded.Dns, "Server Route", activeServerName) {
+                    showSettings = false; onMenu(Menu.SERVER)
+                }
+                SettingsMenuRow(Icons.Rounded.Headset, "Audio & Subtitles", "$audioLabel · $subStatus") {
+                    showSettings = false; onMenu(Menu.AUDIO)
+                }
+                SettingsMenuRow(Icons.Rounded.HighQuality, "Quality", "Auto") {
+                    showSettings = false; onMenu(Menu.QUALITY)
+                }
+                SettingsMenuRow(Icons.Rounded.Tune, "Preferences", "${state.speed}x") {
+                    showSettings = false; onMenu(Menu.SPEED)
+                }
+            }
+        }
+
+        // Bottom timeline + two floating glass pills matching reference screenshot.
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
             val duration = state.duration.coerceAtLeast(1)
             val progress = scrub ?: (state.position.toFloat() / duration).coerceIn(0f, 1f)
-            Text(formatTime(scrub?.let { (it * duration).toLong() } ?: state.position), color = Color.White, style = MaterialTheme.typography.labelSmall)
-            // Sleek YouTube-style thin seek bar.
             Box(
-                Modifier
-                    .weight(1f)
-                    .height(28.dp)
-                    .padding(horizontal = 8.dp),
+                Modifier.fillMaxWidth().height(22.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.28f)),
+                    Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.28f)),
                 )
                 Box(
-                    Modifier
-                        .fillMaxWidth(progress)
-                        .height(3.dp)
-                        .clip(CircleShape)
-                        .background(Color.White),
+                    Modifier.fillMaxWidth(progress).height(3.dp).clip(CircleShape).background(Color.White),
                 )
                 Slider(
                     value = progress,
@@ -714,9 +734,76 @@ private fun PlayerControls(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Text(formatTime(state.duration), color = Color.White, style = MaterialTheme.typography.labelSmall)
-            Control(if (landscape) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, "Fullscreen", onClick = onRotate)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                // Left floating glass pill: Play · -10s · +10s · Volume · 0:00 / 0:00
+                Row(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.68f))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Control(if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play or pause") { vm.togglePlay() }
+                    Control(Icons.Rounded.Replay10, "Back 10s") { vm.rewind() }
+                    Control(Icons.Rounded.Forward10, "Forward 10s") { vm.forward() }
+                    Control(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, "Mute") {
+                        muted = !muted
+                        vm.player.volume = if (muted) 0f else 1f
+                    }
+                    Text(
+                        "${formatTime(scrub?.let { (it * duration).toLong() } ?: state.position)} / ${formatTime(state.duration)}",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 6.dp),
+                    )
+                }
+                // Right floating glass pill: PiP · CC · Settings · Fullscreen
+                Row(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.68f))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && activity != null) {
+                        Control(Icons.Rounded.PictureInPictureAlt, "PiP") {
+                            val params = android.app.PictureInPictureParams.Builder()
+                                .setAspectRatio(android.util.Rational(16, 9))
+                                .build()
+                            activity.enterPictureInPictureMode(params)
+                        }
+                    }
+                    Control(Icons.Rounded.ClosedCaption, "Subtitles") { showSettings = false; onMenu(Menu.SUBTITLES) }
+                    Control(Icons.Rounded.Settings, "Settings") { showSettings = !showSettings }
+                    Control(if (landscape) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, "Fullscreen") {
+                        showSettings = false; onRotate()
+                    }
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun SettingsMenuRow(icon: ImageVector, title: String, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icon, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
+        Text(title, color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
+        Text(value, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(Icons.Rounded.ChevronRight, null, tint = Muted, modifier = Modifier.size(16.dp))
     }
 }
 
