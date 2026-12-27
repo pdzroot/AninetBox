@@ -66,6 +66,7 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
     var menu by remember { mutableStateOf<Menu?>(null) }
     var landscape by remember { mutableStateOf(false) }
     var selectedRange by remember { mutableStateOf(0) }
+    var gridMode by remember { mutableStateOf(true) }
     val activity = context as? Activity
 
     DisposableEffect(Unit) {
@@ -190,28 +191,14 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                     }
                 }
 
-                // Skip Intro button on left + icon-only Previous / Play-Pause / Next row above action pills.
+                // Icon-only Previous / Play-Pause / Next on LEFT + Skip Intro (+85s) on RIGHT.
                 item {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Left-side Skip Intro (+85s) button.
-                        Row(
-                            Modifier
-                                .clip(CircleShape)
-                                .background(Color(0xFF1F2233))
-                                .clickable { vm.skipIntro() }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(Icons.Rounded.FastForward, "Skip Intro", tint = Color.White, modifier = Modifier.size(18.dp))
-                            Text("Skip", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                        }
-                        Spacer(Modifier.weight(1f))
-                        // Icon-only Previous / Play-Pause / Next.
+                        // Left: Icon-only Previous / Play-Pause / Next.
                         Box(
                             Modifier
                                 .size(44.dp)
@@ -256,6 +243,20 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                                 tint = if (state.hasNext) Color.White else Color.White.copy(0.3f),
                                 modifier = Modifier.size(22.dp),
                             )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        // Right: Skip Intro (+85s) button.
+                        Row(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(Color(0xFF1F2233))
+                                .clickable { vm.skipIntro() }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(Icons.Rounded.FastForward, "Skip Intro", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Text("Skip", color = Color.White, style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -364,7 +365,7 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                     }
                 }
 
-                // Episodes count header.
+                // Episodes count header with working Grid / List toggle.
                 if (episodes.isNotEmpty()) {
                     item {
                         Row(
@@ -377,25 +378,64 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                                 color = Color.White,
                                 modifier = Modifier.weight(1f),
                             )
-                            Icon(Icons.Rounded.GridView, null, tint = Color.White.copy(0.8f), modifier = Modifier.size(20.dp))
+                            IconButton(onClick = { gridMode = !gridMode }, modifier = Modifier.size(36.dp)) {
+                                Icon(
+                                    if (gridMode) Icons.Rounded.ViewList else Icons.Rounded.GridView,
+                                    if (gridMode) "Switch to list" else "Switch to grid",
+                                    tint = Color.White.copy(0.85f),
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
                         }
                     }
 
-                    // 2-column episode grid matching the screenshot.
-                    items(rows) { pair ->
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            pair.forEach { ep ->
-                                EpisodeGridTile(
-                                    episode = ep,
-                                    isCurrent = ep.id == state.currentEpisodeId,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { vm.playEpisode(ep.id) },
-                                )
+                    if (gridMode) {
+                        // 2-column thumbnail grid.
+                        items(rows) { pair ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                pair.forEach { ep ->
+                                    EpisodeGridTile(
+                                        episode = ep,
+                                        isCurrent = ep.id == state.currentEpisodeId,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { vm.playEpisode(ep.id) },
+                                    )
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    } else {
+                        // Compact numbered EP grid (4 columns) — clean EP boxes.
+                        val epChunks = activeChunk.chunked(4)
+                        items(epChunks) { group ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                group.forEach { ep ->
+                                    val isCurrent = ep.id == state.currentEpisodeId
+                                    Box(
+                                        Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (isCurrent) Violet else Color(0xFF1F2233))
+                                            .then(if (isCurrent) Modifier.border(1.5.dp, Color.White, RoundedCornerShape(10.dp)) else Modifier)
+                                            .clickable { vm.playEpisode(ep.id) }
+                                            .padding(vertical = 12.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            "EP ${ep.number}",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        )
+                                    }
+                                }
+                                repeat(4 - group.size) { Spacer(Modifier.weight(1f)) }
+                            }
                         }
                     }
                 }
