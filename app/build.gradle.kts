@@ -23,7 +23,7 @@ android {
         // GitHub's run number makes every CI build a newer version, so updates install over old ones.
         val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = build
-        versionName = "1.0.$build"
+        versionName = "1.0.0"
     }
     signingConfigs {
         // Committed on purpose so every debug build has the same signature. Not for store releases.
