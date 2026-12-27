@@ -95,13 +95,26 @@ fun ExploreScreen(
     category: Category = Category.ALL,
     sort: SortBy = SortBy.POPULAR,
     onBack: (() -> Unit)? = null,
+    mode: String? = null,
+    onSearch: (() -> Unit)? = null,
+    onHistory: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
+    onProfile: (() -> Unit)? = null,
 ) {
     val container = LocalContainer.current
-    val vm = viewModel { ExploreViewModel(container, Filters(category, sort)) }
+    val vm = viewModel(key = mode ?: "explore") { ExploreViewModel(container, Filters(category, sort)) }
     val state by vm.state.collectAsStateWithLifecycle()
     val filters = state.filters
     val grid = rememberLazyGridState()
     var adding by remember { mutableStateOf(false) }
+
+    val availableCategories = remember(mode) {
+        when (mode) {
+            "movies" -> listOf(Category.MOVIES, Category.WEB_SERIES, Category.ANIME_MOVIES, Category.MY_VIDEOS)
+            "anime" -> listOf(Category.ALL, Category.ANIME, Category.ANIME_MOVIES, Category.WEB_SERIES)
+            else -> Category.entries
+        }
+    }
 
     val nearEnd by remember {
         derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= grid.layoutInfo.totalItemsCount - 6 }
@@ -110,11 +123,76 @@ fun ExploreScreen(
     LaunchedEffect(nearEnd, state.page) { if (nearEnd && state.page > 0 && state.error == null) vm.loadNext() }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(if (onBack == null) "Explore" else filters.category.label, onBack) {
-            if (filters.category == Category.MY_VIDEOS) IconButton(onClick = { adding = true }) { Icon(Icons.Rounded.Add, "Add video") }
+        if (onBack == null && onSearch != null && onProfile != null) {
+            // Same branded topbar as Home screen.
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(com.aninetbox.android.R.drawable.ic_launcher_foreground),
+                    null,
+                    Modifier.size(38.dp),
+                )
+                Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
+                        append("Aninet")
+                        pop()
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.Color(0xFFA78BFA), fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold))
+                        append("Box")
+                        pop()
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Surface(
+                    onClick = onSearch,
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = androidx.compose.ui.graphics.Color(0xFF1A1B2E).copy(alpha = 0.9f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f)),
+                    modifier = Modifier.size(38.dp),
+                ) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(androidx.compose.material.icons.Icons.Rounded.Search, "Search", tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(19.dp)) } }
+                onHistory?.let { goHistory ->
+                    Surface(
+                        onClick = goHistory,
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = androidx.compose.ui.graphics.Color(0xFF1A1B2E).copy(alpha = 0.9f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f)),
+                        modifier = Modifier.size(38.dp),
+                    ) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(androidx.compose.material.icons.Icons.Rounded.History, "History", tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(19.dp)) } }
+                }
+                onSettings?.let { goSettings ->
+                    Surface(
+                        onClick = goSettings,
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = androidx.compose.ui.graphics.Color(0xFF1A1B2E).copy(alpha = 0.9f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f)),
+                        modifier = Modifier.size(38.dp),
+                    ) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(androidx.compose.material.icons.Icons.Rounded.Settings, "Settings", tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(19.dp)) } }
+                }
+                Surface(
+                    onClick = onProfile,
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = androidx.compose.ui.graphics.Color(0xFF1A1B2E).copy(alpha = 0.9f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f)),
+                    modifier = Modifier.size(38.dp),
+                ) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(androidx.compose.material.icons.Icons.Rounded.Person, "Profile", tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(19.dp)) } }
+            }
+        } else {
+            val headerTitle = when {
+                onBack != null -> filters.category.label
+                mode == "movies" -> "Movies & TV"
+                mode == "anime" -> "Anime"
+                else -> "Explore"
+            }
+            ScreenHeader(headerTitle, onBack) {
+                if (filters.category == Category.MY_VIDEOS) IconButton(onClick = { adding = true }) { Icon(Icons.Rounded.Add, "Add video") }
+            }
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(Category.entries) { CategoryPill(it.label, it == filters.category) { vm.apply(filters.copy(category = it)) } }
+            items(availableCategories) { CategoryPill(it.label, it == filters.category) { vm.apply(filters.copy(category = it)) } }
         }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterMenu(filters.sort.label, SortBy.entries.map { it.label to it }) { vm.apply(filters.copy(sort = it)) }

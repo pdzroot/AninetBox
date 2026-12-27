@@ -86,8 +86,28 @@ fun AppNavigation() {
                     exitTransition = { fadeOut(tween(180)) },
                 ) {
                     composable(Tab.HOME.route) { HomeScreen(open, play, go, { go(Routes.SEARCH) }, { selectTab(Tab.PROFILE) }) }
-                    composable(Tab.MOVIES.route) { ExploreScreen(open, Category.MOVIES) }
-                    composable(Tab.ANIME.route) { ExploreScreen(open, Category.ANIME) }
+                    composable(Tab.MOVIES.route) {
+                        ExploreScreen(
+                            onOpen = open,
+                            category = Category.MOVIES,
+                            mode = "movies",
+                            onSearch = { go(Routes.SEARCH) },
+                            onHistory = { go(Routes.HISTORY) },
+                            onSettings = { go(Routes.SETTINGS) },
+                            onProfile = { selectTab(Tab.PROFILE) },
+                        )
+                    }
+                    composable(Tab.ANIME.route) {
+                        ExploreScreen(
+                            onOpen = open,
+                            category = Category.ANIME,
+                            mode = "anime",
+                            onSearch = { go(Routes.SEARCH) },
+                            onHistory = { go(Routes.HISTORY) },
+                            onSettings = { go(Routes.SETTINGS) },
+                            onProfile = { selectTab(Tab.PROFILE) },
+                        )
+                    }
                     composable(Tab.DOWNLOAD.route) { DownloadsScreen(play) }
                     composable(Tab.PROFILE.route) { ProfileScreen(go, { selectTab(Tab.DOWNLOAD) }) }
                     composable(Routes.SEARCH) { SearchScreen(open) }
