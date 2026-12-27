@@ -133,74 +133,122 @@ fun DetailsScreen(id: String, onPlay: (String, String) -> Unit, onWatch: (String
                 repeat(3) { LoadingSkeleton(Modifier.fillMaxWidth().padding(16.dp).height(60.dp)) }
             }
             content == null -> ErrorState(state.error ?: "Title not found.", { vm.load(state.id) }, Modifier.align(Alignment.Center))
-            else -> LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = LocalBottomPadding.current),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item { Header(content) }
-                item {
-                    val resume = positions.filter { it.positionMs < it.durationMs * 0.95 }
-                        .firstNotNullOfOrNull { p -> content.episodes.firstOrNull { it.id == p.episodeId } }
-                    val next = resume ?: content.episodes.firstOrNull { it.sources.isNotEmpty() } ?: content.episodes.firstOrNull()
-                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        when {
-                            content.canStreamInternally && next != null ->
-                                GradientPlayButton(if (resume != null) "Resume" else "Play Now", { onPlay(content.id, next.id) }, Modifier.fillMaxWidth())
-                            content.trailerUrl != null -> GradientPlayButton("Watch Trailer in app", { onWatch("${content.title} · Trailer", content.trailerUrl) }, Modifier.fillMaxWidth())
-                            content.links.isNotEmpty() -> {
-                                val link = content.links.first()
-                                GradientPlayButton("Watch in app · ${link.site}", { onWatch(content.title, link.url) }, Modifier.fillMaxWidth())
-                            }
-                            !state.loading -> Text(
-                                "No stream or official watch page is listed for this title.",
-                                Modifier.padding(vertical = 8.dp), color = Muted,
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            val saved = myList.any { it.contentId == content.id }
-                            GlassButton("My List", { vm.toggleList(content) }, Modifier.weight(1f), if (saved) Icons.Rounded.Check else Icons.Rounded.Add)
-                            if (content.isPlayable && next != null) GlassButton("Download", { download(next) }, Modifier.weight(1f), Icons.Rounded.Download)
-                            else if (content.trailerUrl != null) GlassButton("Trailer", { onWatch("${content.title} · Trailer", content.trailerUrl) }, Modifier.weight(1f), Icons.Rounded.SmartDisplay)
-                        }
-                    }
-                }
-                item { Text(content.description.ifBlank { "No description available." }, Modifier.padding(horizontal = 16.dp), color = Color.White.copy(0.8f)) }
-                content.credit?.let { item { Text(it, Modifier.padding(horizontal = 16.dp), color = Muted, style = MaterialTheme.typography.labelSmall) } }
-                if (content.links.isNotEmpty()) item {
-                    Column {
-                        SectionTitle("Official Streaming · Opens in app", null)
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(content.links, key = { it.url }) { link ->
-                                GlassButton(text = link.site, onClick = { onWatch(content.title, link.url) })
-                            }
-                        }
-                    }
-                }
-                val ownSeasons = content.episodes.map { it.season }.distinct()
-                if (content.seasons.isNotEmpty()) {
-                    item { SeasonSelector(content.seasons.map { it.contentId to it.label }, state.id) { vm.load(it) } }
-                } else if (content.type == ContentType.MY_VIDEO && ownSeasons.size > 1) {
+            else -> {
+                val resume = positions.filter { it.positionMs < it.durationMs * 0.95 }
+                    .firstNotNullOfOrNull { p -> content.episodes.firstOrNull { it.id == p.episodeId } }
+                val next = resume ?: content.episodes.firstOrNull { it.sources.isNotEmpty() } ?: content.episodes.firstOrNull()
+                val saved = myList.any { it.contentId == content.id }
+
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = LocalBottomPadding.current + 64.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    item { Header(content) }
                     item {
-                        var season by remember(content.id) { mutableStateOf(ownSeasons.first()) }
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SeasonSelector(ownSeasons.map { it.toString() to "Season $it" }, season.toString()) { season = it.toInt() }
-                            content.episodes.filter { it.season == season }.forEach { episode ->
-                                EpisodeRow(content, episode, positions.firstOrNull { it.episodeId == episode.id }?.let { it.positionMs.toFloat() / it.durationMs }, onPlay, onWatch, ::download) { vm.deleteVideo(episode) }
+                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                content.title,
+                                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                                color = Color.White,
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                content.ratingText()?.let { r ->
+                                    Row(
+                                        Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color(0xFFFFC857))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Icon(Icons.Rounded.Star, null, tint = Color.Black, modifier = Modifier.size(13.dp))
+                                        Text(r, color = Color.Black, style = MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                                    }
+                                }
+                                Text(content.type.label, color = Color.White.copy(0.85f), style = MaterialTheme.typography.labelLarge)
+                                content.year?.let { Text("$it", color = Color.White.copy(0.85f), style = MaterialTheme.typography.labelLarge) }
+                                content.episodeCount?.let { Text("$it EP", color = Muted, style = MaterialTheme.typography.labelLarge) }
+                            }
+                            if (content.genres.isNotEmpty()) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(content.genres.take(4)) { g ->
+                                        Box(
+                                            Modifier
+                                                .clip(CircleShape)
+                                                .background(Color(0xFF1E2030))
+                                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                                        ) {
+                                            Text(g, color = Color.White.copy(0.9f), style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-                }
-                if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
-                else if (!(content.type == ContentType.MY_VIDEO && ownSeasons.size > 1)) {
-                    if (content.episodes.isNotEmpty() && (content.episodes.size > 1 || content.type == ContentType.MY_VIDEO)) {
-                        item { SectionTitle("Episodes", null) }
-                        items(content.episodes, key = { it.id }) { episode ->
-                            EpisodeRow(content, episode, positions.firstOrNull { it.episodeId == episode.id }?.let { it.positionMs.toFloat() / it.durationMs }, onPlay, onWatch, ::download) { vm.deleteVideo(episode) }
+                    item {
+                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Storyline", style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = Color.White)
+                            Text(content.description.ifBlank { "No description available." }, color = Color.White.copy(0.78f), style = MaterialTheme.typography.bodyMedium)
                         }
-                    } else if (content.episodes.isEmpty()) {
-                        item { Text("No official episode links are listed yet.", Modifier.padding(horizontal = 16.dp), color = Muted) }
                     }
+                    content.credit?.let { item { Text(it, Modifier.padding(horizontal = 16.dp), color = Muted, style = MaterialTheme.typography.labelSmall) } }
+                    if (content.links.isNotEmpty()) item {
+                        Column {
+                            SectionTitle("Official Streaming · Opens in app", null)
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(content.links, key = { it.url }) { link ->
+                                    GlassButton(text = link.site, onClick = { onWatch(content.title, link.url) })
+                                }
+                            }
+                        }
+                    }
+                    if (content.trailerUrl != null) item {
+                        Box(Modifier.padding(horizontal = 16.dp)) {
+                            GlassButton("Watch Trailer", { onWatch("${content.title} · Trailer", content.trailerUrl) }, icon = Icons.Rounded.SmartDisplay)
+                        }
+                    }
+                    if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
+                }
+
+                // Top-right Bookmark (My List) button floating over backdrop.
+                IconButton(
+                    onClick = { vm.toggleList(content) },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(8.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(0.5f)),
+                ) {
+                    Icon(
+                        if (saved) Icons.Rounded.BookmarkAdded else Icons.Rounded.BookmarkBorder,
+                        "My List",
+                        tint = Color.White,
+                    )
+                }
+
+                // Floating bottom-right crisp white Watch pill button (Pic #3 exact match).
+                if (content.canStreamInternally && next != null) {
+                    ExtendedFloatingActionButton(
+                        onClick = { onPlay(content.id, next.id) },
+                        containerColor = Color.White,
+                        contentColor = Color.Black,
+                        shape = RoundedCornerShape(16.dp),
+                        icon = { Icon(Icons.Rounded.PlayArrow, null) },
+                        text = {
+                            Text(
+                                if (resume != null) "Resume" else "Watch",
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            )
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 16.dp, bottom = LocalBottomPadding.current + 12.dp),
+                    )
                 }
             }
         }
@@ -229,26 +277,26 @@ private fun EpisodeRow(
 
 @Composable
 private fun Header(content: Content) {
-    Box(Modifier.fillMaxWidth().height(400.dp)) {
+    Box(Modifier.fillMaxWidth().height(340.dp)) {
         Artwork(content.backdrop, content.title, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0f to Color.Black.copy(0.3f), 1f to MaterialTheme.colorScheme.background)))
-        Row(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalAlignment = Alignment.Bottom) {
-            Artwork(content.poster, content.title, Modifier.width(112.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)))
-            Column(Modifier.padding(start = 14.dp)) {
-                Text(content.title, style = MaterialTheme.typography.headlineMedium, maxLines = 3)
-                content.altTitle?.let { Text(it, color = Muted, maxLines = 1) }
-                Text(
-                    listOfNotNull(
-                        content.year?.toString(), content.type.label, content.ratingText()?.let { "★ $it" },
-                        content.episodeCount?.let { "$it episodes" },
-                        content.seasons.size.takeIf { it > 0 }?.let { "$it seasons" },
-                        content.language,
-                    ).joinToString(" · "),
-                    color = Cyan, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp),
-                )
-                Text(content.genres.take(4).joinToString(" • "), color = Color.White.copy(0.7f), style = MaterialTheme.typography.labelMedium)
-            }
-        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color.Black.copy(0.35f),
+                    0.55f to Color.Transparent,
+                    1f to MaterialTheme.colorScheme.background,
+                ),
+            ),
+        )
+        Artwork(
+            content.poster,
+            content.title,
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 16.dp)
+                .width(108.dp)
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(14.dp)),
+        )
     }
 }

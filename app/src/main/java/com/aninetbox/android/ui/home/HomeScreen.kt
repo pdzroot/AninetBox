@@ -33,7 +33,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-data class HomeState(val loading: Boolean = true, val feed: HomeFeed? = null, val error: String? = null, val recommended: List<Content> = emptyList())
+data class HomeState(
+    val loading: Boolean = true,
+    val feed: HomeFeed? = null,
+    val error: String? = null,
+    val recommended: List<Content> = emptyList(),
+    val realMovies: List<Content> = emptyList(),
+    val realTvShows: List<Content> = emptyList(),
+)
 
 class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private val _state = MutableStateFlow(HomeState())
@@ -56,6 +63,10 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             try {
                 val feed = container.content.home()
                 _state.update { it.copy(loading = false, feed = feed) }
+                // Real Movies & TV Shows from AninetBox TMDB API (replaces old Blender demo movies).
+                val movies = runCatching { container.content.searchTmdb("avengers", "movie") }.getOrDefault(emptyList())
+                val tv = runCatching { container.content.searchTmdb("game", "tv") }.getOrDefault(emptyList())
+                _state.update { it.copy(realMovies = movies, realTvShows = tv) }
                 // Recommendations are optional: a failure here must not hide the home feed.
                 val recommended = runCatching { container.recommendations() }.getOrDefault(emptyList())
                 _state.update { it.copy(recommended = recommended) }
@@ -120,7 +131,8 @@ fun HomeScreen(
                 item { ContentCarousel("Popular Anime", feed?.popular.orEmpty(), onOpen, browse(Category.ANIME, SortBy.POPULAR)) }
                 item { ContentCarousel("Latest Anime", feed?.latest.orEmpty(), onOpen, browse(Category.ALL, SortBy.LATEST)) }
                 item { ContentCarousel("Anime Movies", feed?.animeMovies.orEmpty(), onOpen, browse(Category.ANIME_MOVIES, SortBy.POPULAR)) }
-                item { ContentCarousel("Free Movies", films, onOpen, browse(Category.MOVIES, SortBy.LATEST)) }
+                item { ContentCarousel("Popular Movies", state.realMovies.ifEmpty { films }, onOpen, browse(Category.MOVIES, SortBy.POPULAR)) }
+                item { ContentCarousel("TV Shows", state.realTvShows, onOpen, browse(Category.MOVIES, SortBy.LATEST)) }
                 item { ContentCarousel("Web Series", feed?.webSeries.orEmpty(), onOpen, browse(Category.WEB_SERIES, SortBy.POPULAR)) }
                 item { ContentCarousel("Recommended for You", state.recommended, onOpen) }
             }
