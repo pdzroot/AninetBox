@@ -5,12 +5,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -162,8 +168,8 @@ fun AppNavigation() {
                     androidx.compose.foundation.layout.Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .androidx.compose.ui.draw.clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
-                            .androidx.compose.foundation.background(androidx.compose.ui.graphics.Color(0xFF14151C))
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(androidx.compose.ui.graphics.Color(0xFF14151C))
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -171,12 +177,12 @@ fun AppNavigation() {
                         Box(
                             Modifier
                                 .size(56.dp)
-                                .androidx.compose.ui.draw.clip(androidx.compose.foundation.shape.CircleShape)
-                                .androidx.compose.foundation.background(androidx.compose.ui.graphics.Color(0xFF262730)),
+                                .clip(CircleShape)
+                                .background(androidx.compose.ui.graphics.Color(0xFF262730)),
                             contentAlignment = Alignment.Center,
                         ) {
                             androidx.compose.material3.Icon(
-                                androidx.compose.material.icons.Icons.Rounded.Gavel,
+                                Icons.Rounded.Gavel,
                                 null,
                                 tint = androidx.compose.ui.graphics.Color.White,
                                 modifier = Modifier.size(28.dp),
@@ -197,8 +203,8 @@ fun AppNavigation() {
                         Box(
                             Modifier
                                 .fillMaxWidth()
-                                .androidx.compose.ui.draw.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
-                                .androidx.compose.foundation.background(androidx.compose.ui.graphics.Color(0xFF1E1F28))
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(androidx.compose.ui.graphics.Color(0xFF1E1F28))
                                 .padding(14.dp),
                         ) {
                             androidx.compose.material3.Text(
