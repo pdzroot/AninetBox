@@ -1,45 +1,91 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Dark rounded square background -->
+    <!-- Dark glass rounded square background -->
+    <path android:pathData="M24,10h60c7.73,0 14,6.27 14,14v60c0,7.73 -6.27,14 -14,14H24c-7.73,0 -14,-6.27 -14,-14V24c0,-7.73 6.27,-14 14,-14z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="10"
+                android:startY="10"
+                android:endX="98"
+                android:endY="98"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF1E223D" />
+                <item android:offset="0.5" android:color="#FF121426" />
+                <item android:offset="1.0" android:color="#FF090A14" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft top glass reflection highlight -->
     <path
-        android:fillColor="#0B0B0F"
-        android:pathData="M24,10h60c7.73,0 14,6.27 14,14v60c0,7.73 -6.27,14 -14,14H24c-7.73,0 -14,-6.27 -14,-14V24c0,-7.73 6.27,-14 14,-14z" />
+        android:fillColor="#1AFFFFFF"
+        android:pathData="M24,10h60c7.73,0 14,6.27 14,14v18C80,54 32,48 10,36V24c0,-7.73 6.27,-14 14,-14z" />
+
+    <!-- Subtle violet-blue glass border -->
+    <path
+        android:strokeWidth="2.2"
+        android:fillColor="#00000000"
+        android:pathData="M24,11h60c7.18,0 13,5.82 13,13v60c0,7.18 -5.82,13 -13,13H24c-7.18,0 -13,-5.82 -13,-13V24c0,-7.18 5.82,-13 13,-13z">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="10"
+                android:startY="10"
+                android:endX="98"
+                android:endY="98"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#99A78BFA" />
+                <item android:offset="0.5" android:color="#40FFFFFF" />
+                <item android:offset="1.0" android:color="#8038BDF8" />
+            </gradient>
+        </aapt:attr>
+    </path>
 
     <!-- Left antenna stem -->
     <path
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="4.5"
+        android:strokeWidth="4.2"
         android:strokeLineCap="round"
         android:pathData="M49,40 L37,26" />
 
     <!-- Right antenna stem -->
     <path
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="4.5"
+        android:strokeWidth="4.2"
         android:strokeLineCap="round"
         android:pathData="M59,40 L71,26" />
 
     <!-- Left antenna tip -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M37,21a5,5 0 1,0 0,10a5,5 0 1,0 0,-10z" />
+        android:pathData="M37,21.5a4.5,4.5 0 1,0 0,9a4.5,4.5 0 1,0 0,-9z" />
 
     <!-- Right antenna tip -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M71,21a5,5 0 1,0 0,10a5,5 0 1,0 0,-10z" />
+        android:pathData="M71,21.5a4.5,4.5 0 1,0 0,9a4.5,4.5 0 1,0 0,-9z" />
 
-    <!-- White rounded TV body -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M30,40h48c6.63,0 12,5.37 12,12v24c0,6.63 -5.37,12 -12,12H30c-6.63,0 -12,-5.37 -12,-12V52c0,-6.63 5.37,-12 12,-12z" />
+    <!-- White glass TV body -->
+    <path android:pathData="M30,40h48c6.63,0 12,5.37 12,12v24c0,6.63 -5.37,12 -12,12H30c-6.63,0 -12,-5.37 -12,-12V52c0,-6.63 5.37,-12 12,-12z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="18"
+                android:startY="40"
+                android:endX="90"
+                android:endY="88"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FFFFFFFF" />
+                <item android:offset="1.0" android:color="#FFE0E7FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
 
     <!-- Centered dark play triangle -->
     <path
-        android:fillColor="#0B0B0F"
+        android:fillColor="#FF111326"
         android:pathData="M47,53.5c0,-1.8 1.95,-2.9 3.5,-2l19,11c1.55,0.9 1.55,3.1 0,4l-19,11c-1.55,0.9 -3.5,-0.2 -3.5,-2z" />
 </vector>

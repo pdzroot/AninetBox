@@ -191,8 +191,15 @@ fun ExploreScreen(
                 if (filters.category == Category.MY_VIDEOS) IconButton(onClick = { adding = true }) { Icon(Icons.Rounded.Add, "Add video") }
             }
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(availableCategories) { CategoryPill(it.label, it == filters.category) { vm.apply(filters.copy(category = it)) } }
+        if (mode != "movies" && mode != "anime") {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(availableCategories) { CategoryPill(it.label, it == filters.category) { vm.apply(filters.copy(category = it)) } }
+            }
+        }
+        if ((mode == "movies" || mode == "anime") && state.items.isNotEmpty()) {
+            val heroItems = remember(state.items) { state.items.take(5) }
+            FeaturedBanner(heroItems, emptySet(), onOpen) {}
+            Spacer(Modifier.height(6.dp))
         }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterMenu(filters.sort.label, SortBy.entries.map { it.label to it }) { vm.apply(filters.copy(sort = it)) }
