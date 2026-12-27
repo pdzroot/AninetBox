@@ -203,6 +203,11 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                             ) { vm.toggleList() }
                         }
                         item {
+                            ActionPill(text = "Download", icon = Icons.Rounded.Download) {
+                                vm.downloadCurrent(context)
+                            }
+                        }
+                        item {
                             ActionPill(text = "Server", icon = Icons.Rounded.Dns) { menu = Menu.SERVER }
                         }
                         item {
@@ -395,7 +400,7 @@ private fun PlayerControls(
             if (state.text.isNotEmpty()) Control(Icons.Rounded.ClosedCaption, "Subtitles") { onMenu(Menu.SUBTITLES) }
             if (state.servers.size > 1) Control(Icons.Rounded.Dns, "Server") { onMenu(Menu.SERVER) }
         }
-        if (state.error == null) Row(
+        if (state.error == null && !state.buffering) Row(
             Modifier.align(Alignment.Center),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (landscape) 14.dp else 8.dp),

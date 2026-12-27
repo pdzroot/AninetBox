@@ -142,15 +142,9 @@ class PlayerViewModel(
                 val current = found.episodes.firstOrNull { it.id == episodeId } ?: error("Episode not found.")
                 content = found
                 episode = current
-                sources = when {
-                    offlineItem != null -> listOf(VideoSource("Downloaded", ""))
-                    current.sources.isNotEmpty() -> current.sources.filter { it.url.startsWith("https://") }
-                    contentId.startsWith("al-") -> container.content.resolveEpisodeSources(contentId, current)
-                    else -> emptyList()
-                }
-                if (sources.isEmpty()) error("No playable stream found for this episode.")
                 val index = found.episodes.indexOf(current)
                 val isStreamableSeries = contentId.startsWith("al-")
+                // Show title, metadata, and episode grid immediately while the stream source resolves.
                 _state.update {
                     PlayerUiState(
                         title = found.title,
@@ -161,12 +155,21 @@ class PlayerViewModel(
                         seasonNumber = current.season,
                         episodeNumber = current.number,
                         episodes = found.episodes,
-                        servers = sources.map { s -> s.name },
+                        buffering = true,
+                        statusText = "Finding playable source...",
                         hasPrevious = found.episodes.getOrNull(index - 1)?.let { ep -> isStreamableSeries || ep.sources.isNotEmpty() } == true,
                         hasNext = found.episodes.getOrNull(index + 1)?.let { ep -> isStreamableSeries || ep.sources.isNotEmpty() } == true,
                         speed = settings.speed,
                     )
                 }
+                sources = when {
+                    offlineItem != null -> listOf(VideoSource("Downloaded", ""))
+                    current.sources.isNotEmpty() -> current.sources.filter { it.url.startsWith("https://") }
+                    contentId.startsWith("al-") -> container.content.resolveEpisodeSources(contentId, current)
+                    else -> emptyList()
+                }
+                if (sources.isEmpty()) error("No playable stream found for this episode.")
+                _state.update { it.copy(servers = sources.map { s -> s.name }) }
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                     .clearOverrides()
                     .setMaxVideoSize(Int.MAX_VALUE, if (settings.quality > 0) settings.quality else Int.MAX_VALUE)
@@ -274,6 +277,23 @@ class PlayerViewModel(
         viewModelScope.launch {
             val saved = container.library.myList.first().any { it.contentId == c.id }
             container.library.toggleList(c, saved)
+        }
+    }
+
+    fun downloadCurrent(context: Context) {
+        val c = content ?: return
+        val e = episode ?: return
+        val url = sources.getOrNull(activeSource)?.url?.takeIf { it.startsWith("https://") }
+            ?: sources.firstOrNull { it.url.startsWith("https://") }?.url
+            ?: return
+        viewModelScope.launch {
+            val quality = container.settings.current().quality
+            container.library.saveDownload(c, e)
+            android.widget.Toast.makeText(context, "Starting download…", android.widget.Toast.LENGTH_SHORT).show()
+            container.downloads.start(e.id, url, quality) { message ->
+                container.scope.launch { container.library.deleteDownload(e.id) }
+                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+            }
         }
     }
 
