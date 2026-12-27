@@ -104,29 +104,120 @@ fun ContentCarousel(title: String, items: List<Content>, onOpen: (String) -> Uni
 fun FeaturedBanner(items: List<Content>, inList: Set<String>, onOpen: (String) -> Unit, onToggleList: (Content) -> Unit) {
     if (items.isEmpty()) return
     val pager = rememberPagerState { items.size }
+    val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+    val bannerHeight = (screenHeight * 0.62f).coerceIn(460.dp, 580.dp)
+    val bgColor = MaterialTheme.colorScheme.background
+
     LaunchedEffect(pager.settledPage, items.size) {
         delay(6000)
         pager.animateScrollToPage((pager.settledPage + 1) % items.size)
     }
-    HorizontalPager(pager, Modifier.fillMaxWidth().height(500.dp)) { page ->
-        val item = items[page]
-        Box(Modifier.fillMaxSize().clickable { onOpen(item.id) }) {
-            // Portrait artwork fills a tall banner better than AniList's very wide banner image.
-            Artwork(item.poster ?: item.backdrop, item.title, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                0f to Color.Black.copy(0.55f), 0.3f to Color.Transparent, 1f to MaterialTheme.colorScheme.background)))
-            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp)) {
-                Text(item.title, style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    listOfNotNull(item.year?.toString(), item.genres.take(2).joinToString(", ").ifBlank { null }, item.ratingText()?.let { "★ $it" }).joinToString("  •  "),
-                    color = Cyan, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(vertical = 6.dp),
+
+    Box(Modifier.fillMaxWidth().height(bannerHeight)) {
+        HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+            val item = items[page]
+            Box(Modifier.fillMaxSize().clickable { onOpen(item.id) }) {
+                Artwork(item.backdrop ?: item.poster, item.title, Modifier.fillMaxSize())
+                // Layered cinematic gradient: readable header at top, open artwork in middle, smooth fade to app background at bottom.
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = 0.65f),
+                            0.25f to Color.Transparent,
+                            0.50f to Color.Transparent,
+                            0.78f to bgColor.copy(alpha = 0.72f),
+                            1.0f to bgColor,
+                        ),
+                    ),
                 )
-                Text(item.description, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Color.White.copy(0.75f), style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GradientPlayButton(if (item.isPlayable) "Play Now" else "View Details", { onOpen(item.id) })
-                    val saved = item.id in inList
-                    GlassButton("My List", { onToggleList(item) }, icon = if (saved) Icons.Rounded.Check else Icons.Rounded.Add)
+                Column(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 20.dp),
+                ) {
+                    // Subtle glassmorphic Featured badge.
+                    Row(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.48f))
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(Cyan))
+                        Text(
+                            "FEATURED",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.92f),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        item.title,
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        listOfNotNull(
+                            item.year?.toString(),
+                            item.type.label,
+                            item.genres.take(2).joinToString(", ").ifBlank { null },
+                            item.ratingText()?.let { "★ $it" },
+                        ).joinToString("  •  "),
+                        color = Cyan,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
+                    )
+                    Text(
+                        item.description,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        color = Color.White.copy(alpha = 0.80f),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        GradientPlayButton(
+                            if (item.isPlayable) "Play Now" else "View Details",
+                            { onOpen(item.id) },
+                        )
+                        val saved = item.id in inList
+                        GlassButton(
+                            "My List",
+                            { onToggleList(item) },
+                            icon = if (saved) Icons.Rounded.Check else Icons.Rounded.Add,
+                        )
+                    }
+                }
+            }
+        }
+        // Subtle pager dots aligned at bottom-right.
+        if (items.size > 1) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 26.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(items.size) { index ->
+                    val active = pager.currentPage == index
+                    Box(
+                        Modifier
+                            .height(5.dp)
+                            .width(if (active) 18.dp else 5.dp)
+                            .clip(CircleShape)
+                            .background(if (active) Cyan else Color.White.copy(alpha = 0.35f)),
+                    )
                 }
             }
         }
