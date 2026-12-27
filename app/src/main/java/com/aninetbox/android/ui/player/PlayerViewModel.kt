@@ -144,7 +144,7 @@ class PlayerViewModel(
                 content = found
                 episode = current
                 val index = found.episodes.indexOf(current)
-                val isStreamableSeries = contentId.startsWith("al-")
+                val isStreamableSeries = contentId.startsWith("al-") || contentId.startsWith("tmdb-movie-") || contentId.startsWith("tmdb-tv-")
                 // Show title, metadata, and episode grid immediately while the stream source resolves.
                 _state.update {
                     PlayerUiState(
@@ -166,7 +166,7 @@ class PlayerViewModel(
                 sources = when {
                     offlineItem != null -> listOf(VideoSource("Downloaded", ""))
                     current.sources.isNotEmpty() -> current.sources.filter { it.url.startsWith("https://") }
-                    contentId.startsWith("al-") -> container.content.resolveEpisodeSources(contentId, current, _state.value.selectedAudio)
+                    isStreamableSeries -> container.content.resolveEpisodeSources(contentId, current, _state.value.selectedAudio)
                     else -> emptyList()
                 }
                 if (sources.isEmpty()) error("No playable stream found for this episode.")

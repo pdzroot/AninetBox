@@ -174,12 +174,27 @@ class ContentRepository(
             )
         }
 
-    /** Resolves playable HLS/multi-server streams from the AninetBox API for an AniList title. */
+    /** Resolves playable HLS/multi-server streams from the AninetBox API for anime, movies, and TV shows. */
     suspend fun resolveEpisodeSources(contentId: String, episode: Episode, audio: String = "ja"): List<VideoSource> =
         withContext(Dispatchers.IO) {
-            val anilistId = contentId.removePrefix("al-").toIntOrNull()
-                ?: error("Unsupported title ID for streaming.")
-            val url = "${ApiConfig.STREAM_BASE_URL}/api/anime/play?anilistId=$anilistId&episode=${episode.number}&audio=$audio"
+            val url = when {
+                contentId.startsWith("al-") -> {
+                    val anilistId = contentId.removePrefix("al-").toIntOrNull()
+                        ?: error("Unsupported anime ID for streaming.")
+                    "${ApiConfig.STREAM_BASE_URL}/api/anime/play?anilistId=$anilistId&episode=${episode.number}&audio=$audio"
+                }
+                contentId.startsWith("tmdb-movie-") -> {
+                    val tmdbId = contentId.removePrefix("tmdb-movie-").toIntOrNull()
+                        ?: error("Unsupported movie ID for streaming.")
+                    "${ApiConfig.STREAM_BASE_URL}/api/movie/play?tmdb_id=$tmdbId&audio=$audio"
+                }
+                contentId.startsWith("tmdb-tv-") -> {
+                    val tmdbId = contentId.removePrefix("tmdb-tv-").toIntOrNull()
+                        ?: error("Unsupported TV ID for streaming.")
+                    "${ApiConfig.STREAM_BASE_URL}/api/tv/play?tmdb_id=$tmdbId&season=${episode.season}&episode=${episode.number}&audio=$audio"
+                }
+                else -> error("Unsupported title ID for streaming.")
+            }
             val request = Request.Builder().url(url).get().build()
             val body = streamClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) error("Stream server returned HTTP ${response.code}.")

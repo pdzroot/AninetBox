@@ -46,7 +46,8 @@ data class Content(
 ) {
     val isPlayable: Boolean get() = episodes.any { it.sources.isNotEmpty() }
     /** True when the title can be played internally (either direct sources or AninetBox API stream resolution). */
-    val canStreamInternally: Boolean get() = isPlayable || (id.startsWith("al-") && episodes.isNotEmpty())
+    val canStreamInternally: Boolean get() =
+        isPlayable || ((id.startsWith("al-") || id.startsWith("tmdb-movie-") || id.startsWith("tmdb-tv-")) && episodes.isNotEmpty())
 }
 
 data class ContentPage(val items: List<Content>, val hasNext: Boolean)
