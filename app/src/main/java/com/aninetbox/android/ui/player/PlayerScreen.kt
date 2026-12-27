@@ -304,6 +304,45 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                     }
                 }
 
+                // Real Audio Language selector row below action pills (only for AninetBox API anime).
+                if (contentId.startsWith("al-")) {
+                    item {
+                        val languages = listOf(
+                            "ja" to "Sub (JA)",
+                            "en" to "Dub (EN)",
+                            "hi" to "Hindi",
+                            "ta" to "Tamil",
+                            "te" to "Telugu",
+                        )
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            item {
+                                Text("Audio:", color = Muted, style = MaterialTheme.typography.labelMedium)
+                            }
+                            items(languages, key = { it.first }) { (code, label) ->
+                                val selected = state.selectedAudio == code
+                                Box(
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(if (selected) Violet else Color(0xFF1D1F2E))
+                                        .clickable { vm.selectAudio(code) }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                ) {
+                                    Text(
+                                        label,
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Range chips (e.g. 1-50, 51-63) when anime has more than 50 episodes.
                 if (chunks.size > 1) {
                     item {

@@ -40,6 +40,7 @@ data class PlayerUiState(
     val hasPrevious: Boolean = false,
     val servers: List<String> = emptyList(),
     val manualServer: Int? = null,
+    val selectedAudio: String = "ja",
     val video: List<TrackOption> = emptyList(),
     val audio: List<TrackOption> = emptyList(),
     val text: List<TrackOption> = emptyList(),
@@ -165,7 +166,7 @@ class PlayerViewModel(
                 sources = when {
                     offlineItem != null -> listOf(VideoSource("Downloaded", ""))
                     current.sources.isNotEmpty() -> current.sources.filter { it.url.startsWith("https://") }
-                    contentId.startsWith("al-") -> container.content.resolveEpisodeSources(contentId, current)
+                    contentId.startsWith("al-") -> container.content.resolveEpisodeSources(contentId, current, _state.value.selectedAudio)
                     else -> emptyList()
                 }
                 if (sources.isEmpty()) error("No playable stream found for this episode.")
@@ -302,6 +303,28 @@ class PlayerViewModel(
         val target = episodes.getOrNull(episodes.indexOf(episode) + offset) ?: return
         save()
         load(target.id)
+    }
+
+    /** Switches audio language (ja, en, hi, ta, te) and re-resolves the current episode stream. */
+    fun selectAudio(audioCode: String) {
+        if (audioCode == _state.value.selectedAudio) return
+        val current = episode ?: return
+        val pos = player.currentPosition.coerceAtLeast(0)
+        _state.update { it.copy(selectedAudio = audioCode, buffering = true, error = null, statusText = "Switching audio...") }
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            try {
+                val resolved = container.content.resolveEpisodeSources(contentId, current, audioCode)
+                if (resolved.isEmpty()) error("No stream available for this audio language.")
+                sources = resolved
+                _state.update { it.copy(servers = resolved.map { s -> s.name }, manualServer = null) }
+                startSource(0, pos)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(buffering = false, error = e.userMessage()) }
+            }
+        }
     }
 
     /** null = automatic. */
