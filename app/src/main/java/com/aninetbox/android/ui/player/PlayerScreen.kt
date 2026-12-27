@@ -324,7 +324,7 @@ fun PlayerScreen(
                     }
                 }
 
-                // Real Audio Language selector row below action pills (only for AninetBox API anime).
+                // Real Audio Language selector row synced with ExoPlayer's actual active audio track.
                 if (contentId.startsWith("al-")) {
                     item {
                         val languages = listOf(
@@ -334,6 +334,15 @@ fun PlayerScreen(
                             "ta" to "Tamil",
                             "te" to "Telugu",
                         )
+                        val realTrackLabel = state.audio.firstOrNull { it.selected }?.label.orEmpty()
+                        val effectiveCode = when {
+                            realTrackLabel.contains("hindi", ignoreCase = true) -> "hi"
+                            realTrackLabel.contains("english", ignoreCase = true) -> "en"
+                            realTrackLabel.contains("tamil", ignoreCase = true) -> "ta"
+                            realTrackLabel.contains("telugu", ignoreCase = true) -> "te"
+                            realTrackLabel.contains("japanese", ignoreCase = true) -> "ja"
+                            else -> state.selectedAudio
+                        }
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -343,7 +352,7 @@ fun PlayerScreen(
                                 Text("Audio:", color = Muted, style = MaterialTheme.typography.labelMedium)
                             }
                             items(languages, key = { it.first }) { (code, label) ->
-                                val selected = state.selectedAudio == code
+                                val selected = effectiveCode == code
                                 Box(
                                     Modifier
                                         .clip(CircleShape)
@@ -363,8 +372,34 @@ fun PlayerScreen(
                     }
                 }
 
-                // Real Season selector row below Audio (replaces 1-50 / 51-100 chunk chips).
-                if (!isMovie && seasons.size > 1) {
+                // Real AniList Season selector row below Audio.
+                if (!isMovie && state.seasons.size > 1) {
+                    item {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            items(state.seasons, key = { it.contentId }) { s ->
+                                val selected = s.contentId == state.activeSeasonId
+                                Box(
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(if (selected) Color.White else Color(0xFF1D1F2E))
+                                        .clickable { vm.selectSeason(s.contentId) }
+                                        .padding(horizontal = 16.dp, vertical = 7.dp),
+                                ) {
+                                    Text(
+                                        s.label,
+                                        color = if (selected) Color.Black else Color.White,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else if (!isMovie && seasons.size > 1) {
                     item {
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),

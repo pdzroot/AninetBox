@@ -30,6 +30,8 @@ data class PlayerUiState(
     val seasonNumber: Int = 1,
     val episodeNumber: Int = 1,
     val episodes: List<Episode> = emptyList(),
+    val seasons: List<SeasonRef> = emptyList(),
+    val activeSeasonId: String = "",
     val playing: Boolean = false,
     val buffering: Boolean = true,
     val statusText: String = "Finding playable source...",
@@ -156,6 +158,8 @@ class PlayerViewModel(
                         seasonNumber = current.season,
                         episodeNumber = current.number,
                         episodes = found.episodes,
+                        seasons = found.seasons,
+                        activeSeasonId = found.id,
                         buffering = true,
                         statusText = "Finding playable source...",
                         hasPrevious = found.episodes.getOrNull(index - 1)?.let { ep -> isStreamableSeries || ep.sources.isNotEmpty() } == true,
@@ -275,6 +279,23 @@ class PlayerViewModel(
         if (episodeId == episode?.id) return
         save()
         load(episodeId)
+    }
+
+    /** Switches to another AniList season (different contentId) and updates the episode grid. */
+    fun selectSeason(seasonContentId: String) {
+        if (seasonContentId == _state.value.activeSeasonId) return
+        viewModelScope.launch {
+            runCatching {
+                val seasonContent = container.content.details(seasonContentId)
+                _state.update {
+                    it.copy(
+                        episodes = seasonContent.episodes,
+                        seasons = seasonContent.seasons.ifEmpty { it.seasons },
+                        activeSeasonId = seasonContent.id,
+                    )
+                }
+            }
+        }
     }
 
     fun toggleList() {
