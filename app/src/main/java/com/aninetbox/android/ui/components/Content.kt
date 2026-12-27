@@ -104,108 +104,111 @@ fun ContentCarousel(title: String, items: List<Content>, onOpen: (String) -> Uni
 fun FeaturedBanner(items: List<Content>, inList: Set<String>, onOpen: (String) -> Unit, onToggleList: (Content) -> Unit) {
     if (items.isEmpty()) return
     val pager = rememberPagerState { items.size }
-    val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
-    val bannerHeight = (screenHeight * 0.62f).coerceIn(460.dp, 580.dp)
-    val bgColor = MaterialTheme.colorScheme.background
+    val cardShape = RoundedCornerShape(20.dp)
+    val badgePurple = Color(0xFF8B5CF6)
 
     LaunchedEffect(pager.settledPage, items.size) {
         delay(6000)
         pager.animateScrollToPage((pager.settledPage + 1) % items.size)
     }
 
-    Box(Modifier.fillMaxWidth().height(bannerHeight)) {
-        HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(top = 60.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        HorizontalPager(
+            state = pager,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            pageSpacing = 12.dp,
+            modifier = Modifier.fillMaxWidth().height(236.dp),
+        ) { page ->
             val item = items[page]
-            Box(Modifier.fillMaxSize().clickable { onOpen(item.id) }) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(cardShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), cardShape)
+                    .clickable { onOpen(item.id) },
+            ) {
                 Artwork(item.backdrop ?: item.poster, item.title, Modifier.fillMaxSize())
-                // Layered cinematic gradient: readable header at top, open artwork in middle, smooth fade to app background at bottom.
+                // Smooth dark gradient for crisp text legibility.
                 Box(
                     Modifier.fillMaxSize().background(
                         Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.65f),
-                            0.25f to Color.Transparent,
-                            0.50f to Color.Transparent,
-                            0.78f to bgColor.copy(alpha = 0.72f),
-                            1.0f to bgColor,
+                            0.0f to Color.Black.copy(alpha = 0.18f),
+                            0.45f to Color.Black.copy(alpha = 0.35f),
+                            1.0f to Color(0xFF0E0D1B).copy(alpha = 0.94f),
                         ),
                     ),
                 )
+                // Top-right rating pill badge.
+                item.ratingText()?.let { rating ->
+                    Row(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(12.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(badgePurple)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(Icons.Rounded.Star, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                        Text(rating, color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                // Bottom-left content matching reference screenshot.
                 Column(
                     Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 20.dp),
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    // Subtle glassmorphic Featured badge.
-                    Row(
+                    Box(
                         Modifier
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.48f))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            .background(badgePurple)
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
                     ) {
-                        Box(Modifier.size(6.dp).clip(CircleShape).background(Cyan))
-                        Text(
-                            "FEATURED",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.92f),
-                        )
+                        Text("Trending", color = Color.White, style = MaterialTheme.typography.labelSmall)
                     }
-                    Spacer(Modifier.height(10.dp))
                     Text(
                         item.title,
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.titleLarge,
                         color = Color.White,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         listOfNotNull(
+                            item.genres.take(2).joinToString(" • ").ifBlank { null },
                             item.year?.toString(),
-                            item.type.label,
-                            item.genres.take(2).joinToString(", ").ifBlank { null },
-                            item.ratingText()?.let { "★ $it" },
-                        ).joinToString("  •  "),
-                        color = Cyan,
-                        style = MaterialTheme.typography.labelLarge,
+                        ).joinToString(" • "),
+                        color = Color.White.copy(alpha = 0.78f),
+                        style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
                     )
-                    Text(
-                        item.description,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        color = Color.White.copy(alpha = 0.80f),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        GradientPlayButton(
-                            if (item.isPlayable) "Play Now" else "View Details",
-                            { onOpen(item.id) },
-                        )
-                        val saved = item.id in inList
-                        GlassButton(
-                            "My List",
-                            { onToggleList(item) },
-                            icon = if (saved) Icons.Rounded.Check else Icons.Rounded.Add,
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item.episodeCount?.takeIf { it > 0 }?.let { eps ->
+                            HeroInfoChip(Icons.Rounded.VideoLibrary, "$eps Episodes")
+                        }
+                        item.durationMin?.takeIf { it > 0 }?.let { min ->
+                            HeroInfoChip(Icons.Rounded.Schedule, "$min min")
+                        }
+                        HeroInfoChip(Icons.Rounded.Tv, item.type.label.uppercase())
                     }
                 }
             }
         }
-        // Subtle pager dots aligned at bottom-right.
+        // Centered pager dots below the rounded card.
         if (items.size > 1) {
+            Spacer(Modifier.height(10.dp))
             Row(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = 26.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -214,13 +217,29 @@ fun FeaturedBanner(items: List<Content>, inList: Set<String>, onOpen: (String) -
                     Box(
                         Modifier
                             .height(5.dp)
-                            .width(if (active) 18.dp else 5.dp)
+                            .width(if (active) 20.dp else 5.dp)
                             .clip(CircleShape)
-                            .background(if (active) Cyan else Color.White.copy(alpha = 0.35f)),
+                            .background(if (active) badgePurple else Color.White.copy(alpha = 0.30f)),
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HeroInfoChip(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.Black.copy(alpha = 0.45f))
+            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(12.dp))
+        Text(text, color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }
 
