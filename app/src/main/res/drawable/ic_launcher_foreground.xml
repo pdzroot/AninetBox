@@ -1,9 +1,45 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#8B5CF6" android:pathData="M54,27 L77,40 L54,53 L31,40 Z" />
-    <path android:fillColor="#4F46E5" android:pathData="M31,40 L54,53 L54,81 L31,68 Z" />
-    <path android:fillColor="#3B82F6" android:pathData="M77,40 L54,53 L54,81 L77,68 Z" />
-    <path android:fillColor="#E2E8F0" android:pathData="M60,57 L72,59 L61,72 Z" />
-    <path android:fillColor="#00000000" android:strokeColor="#CBD5E1" android:strokeWidth="1.5"
-        android:pathData="M54,27 L77,40 L77,68 L54,81 L31,68 L31,40 Z M31,40 L54,53 L77,40 M54,53 L54,81" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Dark rounded square background -->
+    <path
+        android:fillColor="#0B0B0F"
+        android:pathData="M24,10h60c7.73,0 14,6.27 14,14v60c0,7.73 -6.27,14 -14,14H24c-7.73,0 -14,-6.27 -14,-14V24c0,-7.73 6.27,-14 14,-14z" />
+
+    <!-- Left antenna stem -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:pathData="M49,40 L37,26" />
+
+    <!-- Right antenna stem -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:pathData="M59,40 L71,26" />
+
+    <!-- Left antenna tip -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,21a5,5 0 1,0 0,10a5,5 0 1,0 0,-10z" />
+
+    <!-- Right antenna tip -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M71,21a5,5 0 1,0 0,10a5,5 0 1,0 0,-10z" />
+
+    <!-- White rounded TV body -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,40h48c6.63,0 12,5.37 12,12v24c0,6.63 -5.37,12 -12,12H30c-6.63,0 -12,-5.37 -12,-12V52c0,-6.63 5.37,-12 12,-12z" />
+
+    <!-- Centered dark play triangle -->
+    <path
+        android:fillColor="#0B0B0F"
+        android:pathData="M47,53.5c0,-1.8 1.95,-2.9 3.5,-2l19,11c1.55,0.9 1.55,3.1 0,4l-19,11c-1.55,0.9 -3.5,-0.2 -3.5,-2z" />
 </vector>
