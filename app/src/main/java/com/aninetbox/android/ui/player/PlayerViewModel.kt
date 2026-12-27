@@ -24,6 +24,12 @@ data class TrackOption(val label: String, val group: TrackGroup, val index: Int,
 data class PlayerUiState(
     val title: String = "",
     val label: String = "",
+    val rating: String? = null,
+    val year: Int? = null,
+    val currentEpisodeId: String = "",
+    val seasonNumber: Int = 1,
+    val episodeNumber: Int = 1,
+    val episodes: List<Episode> = emptyList(),
     val playing: Boolean = false,
     val buffering: Boolean = true,
     val statusText: String = "Finding playable source...",
@@ -149,6 +155,12 @@ class PlayerViewModel(
                     PlayerUiState(
                         title = found.title,
                         label = container.library.episodeLabel(found, current),
+                        rating = found.rating?.let { r -> "%.1f".format(r / 10f) },
+                        year = found.year,
+                        currentEpisodeId = current.id,
+                        seasonNumber = current.season,
+                        episodeNumber = current.number,
+                        episodes = found.episodes,
                         servers = sources.map { s -> s.name },
                         hasPrevious = found.episodes.getOrNull(index - 1)?.let { ep -> isStreamableSeries || ep.sources.isNotEmpty() } == true,
                         hasNext = found.episodes.getOrNull(index + 1)?.let { ep -> isStreamableSeries || ep.sources.isNotEmpty() } == true,
@@ -250,6 +262,20 @@ class PlayerViewModel(
 
     fun next() = step(1)
     fun previous() = step(-1)
+
+    fun playEpisode(episodeId: String) {
+        if (episodeId == episode?.id) return
+        save()
+        load(episodeId)
+    }
+
+    fun toggleList() {
+        val c = content ?: return
+        viewModelScope.launch {
+            val saved = container.library.myList.first().any { it.contentId == c.id }
+            container.library.toggleList(c, saved)
+        }
+    }
 
     private fun step(offset: Int) {
         val episodes = content?.episodes ?: return

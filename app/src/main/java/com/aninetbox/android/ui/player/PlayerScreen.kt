@@ -1,18 +1,22 @@
 package com.aninetbox.android.ui.player
 
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.view.ViewGroup
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
@@ -21,10 +25,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -37,8 +43,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.ui.PlayerView
 import com.aninetbox.android.LocalContainer
+import com.aninetbox.android.domain.model.Episode
 import com.aninetbox.android.ui.components.*
 import com.aninetbox.android.ui.theme.AccentBrush
+import com.aninetbox.android.ui.theme.Muted
 import com.aninetbox.android.ui.theme.Violet
 import kotlinx.coroutines.delay
 
@@ -52,9 +60,12 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
     val view = LocalView.current
     val vm = viewModel { PlayerViewModel(context.applicationContext, container, contentId, episodeId) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val myList by container.library.myList.collectAsStateWithLifecycle(initialValue = emptyList())
+    val inList = myList.any { it.contentId == contentId }
     var controls by remember { mutableStateOf(true) }
     var menu by remember { mutableStateOf<Menu?>(null) }
     var landscape by remember { mutableStateOf(false) }
+    var selectedRange by remember { mutableStateOf(0) }
     val activity = context as? Activity
 
     DisposableEffect(Unit) {
@@ -84,34 +95,197 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
         if (controls && state.playing && menu == null) { delay(4000); controls = false }
     }
 
-    Box(
-        Modifier.fillMaxSize().background(Color.Black)
-            .clickable(remember { MutableInteractionSource() }, indication = null) { controls = !controls },
-    ) {
-        AndroidView(
-            factory = {
-                PlayerView(it).apply {
-                    useController = false
-                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                    player = vm.player
-                }
-            },
-            onRelease = { it.player = null },
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (state.buffering) Column(
-            Modifier.align(Alignment.Center),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    val videoSurface: @Composable (Modifier) -> Unit = { boxModifier ->
+        Box(
+            boxModifier
+                .background(Color.Black)
+                .clickable(remember { MutableInteractionSource() }, indication = null) { controls = !controls },
         ) {
-            CircularProgressIndicator(Modifier.size(64.dp), color = Violet)
-            Text(state.statusText, color = Color.White.copy(0.85f), style = MaterialTheme.typography.bodyMedium)
+            AndroidView(
+                factory = {
+                    PlayerView(it).apply {
+                        useController = false
+                        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                        player = vm.player
+                    }
+                },
+                onRelease = { it.player = null },
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (state.buffering) Column(
+                Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                CircularProgressIndicator(Modifier.size(48.dp), color = Color.White, strokeWidth = 3.dp)
+                Text(state.statusText, color = Color.White.copy(0.85f), style = MaterialTheme.typography.labelMedium)
+            }
+            state.error?.let {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(0.85f)), contentAlignment = Alignment.Center) {
+                    ErrorState(it, vm::retry)
+                }
+            }
+            AnimatedVisibility(controls || state.error != null, enter = fadeIn(), exit = fadeOut()) {
+                PlayerControls(
+                    state = state,
+                    vm = vm,
+                    landscape = landscape,
+                    onBack = if (landscape) ({ landscape = false }) else onBack,
+                    onRotate = { landscape = !landscape },
+                    onMenu = { menu = it },
+                )
+            }
         }
-        state.error?.let {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(0.85f)), contentAlignment = Alignment.Center) { ErrorState(it, vm::retry) }
-        }
-        AnimatedVisibility(controls || state.error != null, enter = fadeIn(), exit = fadeOut()) {
-            PlayerControls(state, vm, landscape, onBack, { landscape = !landscape }) { menu = it }
+    }
+
+    if (landscape) {
+        videoSurface(Modifier.fillMaxSize())
+    } else {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+            // Top 16:9 actual video playback surface.
+            videoSurface(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+
+            // Details, action pills, range chips, and 2-column episode grid below player.
+            val episodes = state.episodes
+            val chunkSize = 50
+            val chunks = remember(episodes) { episodes.chunked(chunkSize) }
+            val activeChunk = chunks.getOrNull(selectedRange.coerceIn(0, (chunks.size - 1).coerceAtLeast(0))).orEmpty()
+            val rows = remember(activeChunk) { activeChunk.chunked(2) }
+
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 14.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Title & rating/year/season metadata.
+                item {
+                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            state.title.ifBlank { "Loading..." },
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            state.rating?.let { r ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Star, null, tint = Color(0xFFFFC857), modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(3.dp))
+                                    Text(r, color = Color.White, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                            state.year?.let { y ->
+                                Text("$y", color = Muted, style = MaterialTheme.typography.labelLarge)
+                            }
+                            Text(
+                                "S${state.seasonNumber} E${state.episodeNumber}",
+                                color = Muted,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                }
+
+                // Horizontal scrollable action pills row.
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        item {
+                            ActionPill(
+                                text = if (inList) "In My List" else "My List",
+                                icon = if (inList) Icons.Rounded.Check else Icons.Rounded.Add,
+                            ) { vm.toggleList() }
+                        }
+                        item {
+                            ActionPill(text = "Server", icon = Icons.Rounded.Dns) { menu = Menu.SERVER }
+                        }
+                        item {
+                            ActionPill(text = "Share", icon = Icons.Rounded.Share) {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, "Watching ${state.title} (${state.label}) on AninetBox!")
+                                }
+                                context.startActivity(Intent.createChooser(send, "Share"))
+                            }
+                        }
+                        item {
+                            ActionPill(text = "Fullscreen", icon = Icons.Rounded.Fullscreen) { landscape = true }
+                        }
+                    }
+                }
+
+                // Range chips (e.g. 1-50, 51-63) when anime has more than 50 episodes.
+                if (chunks.size > 1) {
+                    item {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(chunks.size) { index ->
+                                val start = index * chunkSize + 1
+                                val end = (start + chunks[index].size - 1)
+                                val selected = index == selectedRange
+                                Box(
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(if (selected) Color.White else Color(0xFF1D1F2E))
+                                        .clickable { selectedRange = index }
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                ) {
+                                    Text(
+                                        "$start–$end",
+                                        color = if (selected) Color.Black else Color.White,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Episodes count header.
+                if (episodes.isNotEmpty()) {
+                    item {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Episodes (${episodes.size})",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(Icons.Rounded.GridView, null, tint = Color.White.copy(0.8f), modifier = Modifier.size(20.dp))
+                        }
+                    }
+
+                    // 2-column episode grid matching the screenshot.
+                    items(rows) { pair ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            pair.forEach { ep ->
+                                EpisodeGridTile(
+                                    episode = ep,
+                                    isCurrent = ep.id == state.currentEpisodeId,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { vm.playEpisode(ep.id) },
+                                )
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -123,7 +297,7 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
             Menu.AUDIO -> state.audio.map { t -> Choice(t.label, t.selected) { vm.selectTrack(t) } }
             Menu.SUBTITLES -> listOf(Choice("Off", state.text.none { it.selected }) { vm.subtitlesOff() }) +
                 state.text.map { t -> Choice(t.label, t.selected) { vm.selectTrack(t) } }
-            Menu.SERVER -> listOf(Choice("Auto", state.manualServer == null) { vm.selectServer(null) }) +
+            Menu.SERVER -> listOf(Choice("Auto Select", state.manualServer == null) { vm.selectServer(null) }) +
                 state.servers.mapIndexed { i, name -> Choice(name, state.manualServer == i) { vm.selectServer(i) } }
         }
         AlertDialog(
@@ -148,58 +322,120 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
 }
 
 @Composable
+private fun ActionPill(text: String, icon: ImageVector, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(Color(0xFF1F2233))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Text(text, color = Color.White, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun EpisodeGridTile(episode: Episode, isCurrent: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier
+            .aspectRatio(16f / 9f)
+            .clip(shape)
+            .then(if (isCurrent) Modifier.border(2.dp, Color.White, shape) else Modifier)
+            .clickable(onClick = onClick),
+    ) {
+        Artwork(episode.thumbnail, "EP ${episode.number}", Modifier.fillMaxSize())
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(0.25f), 1f to Color.Black.copy(0.82f)),
+            ),
+        )
+        Column(Modifier.align(Alignment.BottomStart).padding(8.dp)) {
+            Text(
+                "Episode : ${episode.number}",
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+            Text(
+                episode.title,
+                color = Color.White.copy(0.75f),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
 private fun PlayerControls(
     state: PlayerUiState, vm: PlayerViewModel, landscape: Boolean,
     onBack: () -> Unit, onRotate: () -> Unit, onMenu: (Menu) -> Unit,
 ) {
     var scrub by remember { mutableStateOf<Float?>(null) }
-    Box(Modifier.fillMaxSize().background(if (state.error == null) Color.Black.copy(0.4f) else Color.Transparent).safeDrawingPadding().padding(12.dp)) {
-        Column(Modifier.align(Alignment.TopStart).fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Control(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
-                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    Text(state.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(state.label, color = Color.White.copy(0.7f), style = MaterialTheme.typography.labelMedium)
+    val paddingModifier = if (landscape) Modifier.safeDrawingPadding().padding(12.dp) else Modifier.padding(8.dp)
+    Box(Modifier.fillMaxSize().background(if (state.error == null) Color.Black.copy(0.38f) else Color.Transparent).then(paddingModifier)) {
+        Row(Modifier.align(Alignment.TopStart).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Control(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack)
+            if (landscape) {
+                Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
+                    Text(state.title, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(state.label, color = Color.White.copy(0.7f), style = MaterialTheme.typography.labelSmall)
                 }
+            } else {
+                Spacer(Modifier.weight(1f))
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Control(Icons.Rounded.Speed, "Speed") { onMenu(Menu.SPEED) }
-                // Menus appear only for choices the stream really offers.
-                if (state.video.size > 1) Control(Icons.Rounded.HighQuality, "Quality") { onMenu(Menu.QUALITY) }
-                if (state.audio.size > 1) Control(Icons.Rounded.Audiotrack, "Audio") { onMenu(Menu.AUDIO) }
-                if (state.text.isNotEmpty()) Control(Icons.Rounded.ClosedCaption, "Subtitles") { onMenu(Menu.SUBTITLES) }
-                if (state.servers.size > 1) Control(Icons.Rounded.Dns, "Server") { onMenu(Menu.SERVER) }
-                Control(if (landscape) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, "Rotate", onClick = onRotate)
-            }
+            Control(Icons.Rounded.Speed, "Speed") { onMenu(Menu.SPEED) }
+            if (state.video.size > 1) Control(Icons.Rounded.HighQuality, "Quality") { onMenu(Menu.QUALITY) }
+            if (state.audio.size > 1) Control(Icons.Rounded.Audiotrack, "Audio") { onMenu(Menu.AUDIO) }
+            if (state.text.isNotEmpty()) Control(Icons.Rounded.ClosedCaption, "Subtitles") { onMenu(Menu.SUBTITLES) }
+            if (state.servers.size > 1) Control(Icons.Rounded.Dns, "Server") { onMenu(Menu.SERVER) }
         }
-        if (state.error == null) Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Control(Icons.Rounded.SkipPrevious, "Previous episode", enabled = state.hasPrevious) { vm.previous() }
+        if (state.error == null) Row(
+            Modifier.align(Alignment.Center),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (landscape) 14.dp else 8.dp),
+        ) {
             Control(Icons.Rounded.Replay10, "Back 10 seconds") { vm.rewind() }
-            Box(Modifier.size(68.dp).clip(CircleShape).background(AccentBrush).clickable { vm.togglePlay() }, contentAlignment = Alignment.Center) {
-                Icon(if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play or pause", tint = Color.White, modifier = Modifier.size(40.dp))
+            Box(
+                Modifier.size(if (landscape) 64.dp else 52.dp).clip(CircleShape).background(AccentBrush).clickable { vm.togglePlay() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    "Play or pause",
+                    tint = Color.White,
+                    modifier = Modifier.size(if (landscape) 36.dp else 30.dp),
+                )
             }
             Control(Icons.Rounded.Forward10, "Forward 10 seconds") { vm.forward() }
-            Control(Icons.Rounded.SkipNext, "Next episode", enabled = state.hasNext) { vm.next() }
         }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             val duration = state.duration.coerceAtLeast(1)
+            Text(formatTime(scrub?.let { (it * duration).toLong() } ?: state.position), color = Color.White, style = MaterialTheme.typography.labelSmall)
             Slider(
                 value = scrub ?: (state.position.toFloat() / duration).coerceIn(0f, 1f),
                 onValueChange = { scrub = it },
                 onValueChangeFinished = { scrub?.let { vm.seekTo((it * duration).toLong()) }; scrub = null },
+                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
             )
-            Row(Modifier.fillMaxWidth()) {
-                Text(formatTime(scrub?.let { (it * duration).toLong() } ?: state.position), color = Color.White, modifier = Modifier.weight(1f))
-                Text(formatTime(state.duration), color = Color.White)
-            }
+            Text(formatTime(state.duration), color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Control(if (landscape) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, "Fullscreen", onClick = onRotate)
         }
     }
 }
 
 @Composable
 private fun Control(icon: ImageVector, description: String, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
-        Icon(icon, description, tint = if (enabled) Color.White else Color.White.copy(0.3f))
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(40.dp)) {
+        Icon(icon, description, tint = if (enabled) Color.White else Color.White.copy(0.3f), modifier = Modifier.size(22.dp))
     }
 }
 
