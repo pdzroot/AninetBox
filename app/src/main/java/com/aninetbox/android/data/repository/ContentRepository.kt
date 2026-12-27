@@ -148,7 +148,23 @@ class ContentRepository(
             val title = meta?.title?.takeIf { it.isNotBlank() } ?: if (isTv) "TV Show #$tmdbId" else "Movie #$tmdbId"
             val poster = meta?.poster
             val backdrop = meta?.backdrop ?: poster
-            val epLabel = if (isTv) "Episode 1" else "Full Movie"
+            val tvEpisodes = if (isTv) {
+                val realSeasons = meta?.seasons.orEmpty()
+                    .filter { it.season_number > 0 && it.episode_count > 0 }
+                    .sortedBy { it.season_number }
+                if (realSeasons.isNotEmpty()) {
+                    realSeasons.flatMap { s ->
+                        val epThumb = s.poster_path?.let { "https://image.tmdb.org/t/p/w500$it" } ?: backdrop ?: poster
+                        (1..s.episode_count.coerceAtMost(200)).map { ep ->
+                            Episode("$id-s${s.season_number}-e$ep", s.season_number, ep, "Episode $ep", epThumb)
+                        }
+                    }
+                } else {
+                    listOf(Episode("$id-1", 1, 1, "Episode 1", backdrop ?: poster))
+                }
+            } else {
+                listOf(Episode("$id-1", 1, 1, "Full Movie", backdrop ?: poster))
+            }
             return Content(
                 id = id,
                 title = title,
@@ -157,7 +173,7 @@ class ContentRepository(
                 backdrop = backdrop,
                 description = meta?.overview.orEmpty(),
                 year = meta?.year?.toIntOrNull(),
-                episodes = listOf(Episode("$id-1", 1, 1, epLabel, backdrop ?: poster)),
+                episodes = tvEpisodes,
             )
         }
         val mediaId = id.removePrefix("al-").toIntOrNull() ?: error("Unknown title.")

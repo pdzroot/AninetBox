@@ -79,6 +79,14 @@ data class TmdbSearchResponseDto(
 )
 
 @Serializable
+data class TmdbSeasonDto(
+    val season_number: Int = 1,
+    val name: String? = null,
+    val episode_count: Int = 0,
+    val poster_path: String? = null,
+)
+
+@Serializable
 data class TmdbPlayMetaDto(
     val success: Boolean = false,
     val title: String? = null,
@@ -86,4 +94,5 @@ data class TmdbPlayMetaDto(
     val poster: String? = null,
     val backdrop: String? = null,
     val overview: String? = null,
+    val seasons: List<TmdbSeasonDto> = emptyList(),
 )
