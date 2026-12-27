@@ -64,6 +64,7 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
     val inList = myList.any { it.contentId == contentId }
     var controls by remember { mutableStateOf(true) }
     var menu by remember { mutableStateOf<Menu?>(null) }
+    var showDownloadDialog by remember { mutableStateOf(false) }
     var landscape by remember { mutableStateOf(false) }
     var selectedRange by remember { mutableStateOf(0) }
     var gridMode by remember { mutableStateOf(true) }
@@ -275,7 +276,7 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                         }
                         item {
                             ActionPill(text = "Download", icon = Icons.Rounded.Download) {
-                                vm.downloadCurrent(context)
+                                showDownloadDialog = true
                             }
                         }
                         item {
@@ -292,6 +293,16 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                         }
                         item {
                             ActionPill(text = "Fullscreen", icon = Icons.Rounded.Fullscreen) { landscape = true }
+                        }
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && activity != null) {
+                            item {
+                                ActionPill(text = "PiP", icon = Icons.Rounded.PictureInPictureAlt) {
+                                    val params = android.app.PictureInPictureParams.Builder()
+                                        .setAspectRatio(android.util.Rational(16, 9))
+                                        .build()
+                                    activity.enterPictureInPictureMode(params)
+                                }
+                            }
                         }
                     }
                 }
@@ -443,6 +454,68 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
         }
     }
 
+    if (showDownloadDialog) {
+        var dlAudio by remember { mutableStateOf(state.selectedAudio) }
+        var dlQuality by remember { mutableStateOf(720) }
+        val audioOpts = listOf("ja" to "Sub (JA)", "en" to "Dub (EN)", "hi" to "Hindi", "ta" to "Tamil", "te" to "Telugu")
+        val qualityOpts = listOf(
+            360 to "360p · ~90 MB",
+            480 to "480p · ~160 MB",
+            720 to "720p · ~280 MB",
+            1080 to "1080p · ~520 MB",
+        )
+        AlertDialog(
+            onDismissRequest = { showDownloadDialog = false },
+            title = { Text("Download Episode ${state.episodeNumber}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Audio Language", style = MaterialTheme.typography.labelLarge, color = Muted)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(audioOpts, key = { it.first }) { (code, label) ->
+                            val selected = dlAudio == code
+                            Box(
+                                Modifier
+                                    .clip(CircleShape)
+                                    .background(if (selected) Violet else Color(0xFF23263A))
+                                    .clickable { dlAudio = code }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                    Text("Quality & Estimated Size", style = MaterialTheme.typography.labelLarge, color = Muted)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        qualityOpts.forEach { (q, label) ->
+                            val selected = dlQuality == q
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) Violet.copy(alpha = 0.25f) else Color(0xFF1F2233))
+                                    .clickable { dlQuality = q }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(label, Modifier.weight(1f), color = Color.White)
+                                if (selected) Icon(Icons.Rounded.Check, null, tint = Violet, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDownloadDialog = false
+                    vm.downloadCurrent(context)
+                }) { Text("Download Now") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDownloadDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+
     menu?.let { current ->
         val choices = when (current) {
             Menu.SPEED -> listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).map { s -> Choice("${s}x", s == state.speed) { vm.setSpeed(s) } }
@@ -578,7 +651,12 @@ private fun PlayerControls(
                 value = scrub ?: (state.position.toFloat() / duration).coerceIn(0f, 1f),
                 onValueChange = { scrub = it },
                 onValueChangeFinished = { scrub?.let { vm.seekTo((it * duration).toLong()) }; scrub = null },
-                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Violet,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.28f),
+                ),
+                modifier = Modifier.weight(1f).height(24.dp).padding(horizontal = 6.dp),
             )
             Text(formatTime(state.duration), color = Color.White, style = MaterialTheme.typography.labelSmall)
             Control(if (landscape) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, "Fullscreen", onClick = onRotate)
