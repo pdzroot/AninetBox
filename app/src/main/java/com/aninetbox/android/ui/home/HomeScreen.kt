@@ -121,14 +121,21 @@ fun HomeScreen(
                 item { ContentCarousel("Anime Movies", feed?.animeMovies.orEmpty(), onOpen, browse(Category.ANIME_MOVIES, SortBy.POPULAR)) }
                 item { ContentCarousel("Free Movies", films, onOpen, browse(Category.MOVIES, SortBy.LATEST)) }
                 item { ContentCarousel("Web Series", feed?.webSeries.orEmpty(), onOpen, browse(Category.WEB_SERIES, SortBy.POPULAR)) }
-                if (history.isNotEmpty()) item {
-                    HistoryRow("Recently Watched", history.take(15), { onNavigate(Routes.HISTORY) }) { onOpen(it.contentId) }
-                }
                 item { ContentCarousel("Recommended for You", state.recommended, onOpen) }
             }
         }
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 6.dp),
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                        0.75f to MaterialTheme.colorScheme.background.copy(alpha = 0.72f),
+                        1f to androidx.compose.ui.graphics.Color.Transparent,
+                    ),
+                )
+                .statusBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
