@@ -57,6 +57,13 @@ fun AppNavigation() {
     var selected by rememberSaveable { mutableStateOf(Tab.HOME) }
     LaunchedEffect(route) { Tab.entries.firstOrNull { it.route == route }?.let { selected = it } }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("aninetbox_prefs", android.content.Context.MODE_PRIVATE) }
+    var showNotice by remember { mutableStateOf(!prefs.getBoolean("accepted_notice", false)) }
+    val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) {}
+
     val hazeState = remember { HazeState() }
     val fullscreen = route?.startsWith("player") == true || route?.startsWith("official-watch") == true
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
@@ -150,6 +157,86 @@ fun AppNavigation() {
                 }
             }
             if (!fullscreen) BottomGlassNavigation(selected, hazeState, ::selectTab, Modifier.align(Alignment.BottomCenter))
+            if (showNotice) {
+                androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
+                    androidx.compose.foundation.layout.Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .androidx.compose.ui.draw.clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                            .androidx.compose.foundation.background(androidx.compose.ui.graphics.Color(0xFF14151C))
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(56.dp)
+                                .androidx.compose.ui.draw.clip(androidx.compose.foundation.shape.CircleShape)
+                                .androidx.compose.foundation.background(androidx.compose.ui.graphics.Color(0xFF262730)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            androidx.compose.material3.Icon(
+                                androidx.compose.material.icons.Icons.Rounded.Gavel,
+                                null,
+                                tint = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+                        androidx.compose.material3.Text(
+                            "Responsible Use",
+                            style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
+                            color = androidx.compose.ui.graphics.Color.White,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        )
+                        androidx.compose.material3.Text(
+                            "AninetBox helps you discover and play media from third-party services. AninetBox does not store third-party video files on its servers.",
+                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .androidx.compose.ui.draw.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                .androidx.compose.foundation.background(androidx.compose.ui.graphics.Color(0xFF1E1F28))
+                                .padding(14.dp),
+                        ) {
+                            androidx.compose.material3.Text(
+                                "Use AninetBox only in accordance with applicable law and any terms that apply to you. AninetBox responds to valid copyright complaints and may disable identified content or access paths when appropriate.",
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.78f),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                        }
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                prefs.edit().putBoolean("accepted_notice", true).apply()
+                                showNotice = false
+                                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                    notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = androidx.compose.ui.graphics.Color.White,
+                                contentColor = androidx.compose.ui.graphics.Color.Black,
+                            ),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                        ) {
+                            androidx.compose.material3.Text("I Understand", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        }
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                prefs.edit().putBoolean("accepted_notice", true).apply()
+                                showNotice = false
+                                nav.navigate(Routes.ABOUT)
+                            },
+                        ) {
+                            androidx.compose.material3.Text("View Terms of Service", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f))
+                        }
+                    }
+                }
+            }
         }
     }
 }
