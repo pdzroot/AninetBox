@@ -17,7 +17,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.aninetbox.android"
+        applicationId = "com.aninetbox.app"
         minSdk = 26
         targetSdk = 35
         // GitHub's run number makes every CI build a newer version, so updates install over old ones.
