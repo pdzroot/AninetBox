@@ -32,9 +32,6 @@ android {
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
-            enableV1Signing = true
-            enableV2Signing = true
-            enableV3Signing = true
         }
         if (keystoreFile.exists()) create("release") {
             storeFile = rootProject.file(keystore.getProperty("storeFile"))
