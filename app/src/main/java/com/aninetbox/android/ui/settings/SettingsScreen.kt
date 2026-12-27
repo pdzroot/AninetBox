@@ -1,5 +1,7 @@
 package com.aninetbox.android.ui.settings
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,11 +16,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aninetbox.android.BuildConfig
 import com.aninetbox.android.LocalContainer
+import com.aninetbox.android.core.network.AppJson
 import com.aninetbox.android.data.repository.AppSettings
 import com.aninetbox.android.navigation.Routes
 import com.aninetbox.android.ui.components.*
 import com.aninetbox.android.ui.theme.Cyan
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit) {
@@ -27,7 +37,47 @@ fun SettingsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val s by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
     var confirmClear by remember { mutableStateOf<String?>(null) }
+    var autoUpdate by remember { mutableStateOf(true) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var updateInfo by remember { mutableStateOf<Pair<String, String>?>(null) } // tag to apkUrl
     fun set(change: (AppSettings) -> AppSettings) { scope.launch { container.settings.update(change) } }
+
+    fun checkForUpdates(silentIfLatest: Boolean = false) {
+        if (checkingUpdate) return
+        checkingUpdate = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val req = Request.Builder()
+                        .url("https://api.github.com/repos/pdzroot/AninetBox/releases/latest")
+                        .header("Accept", "application/vnd.github+json")
+                        .build()
+                    val body = OkHttpClient().newCall(req).execute().use { it.body?.string().orEmpty() }
+                    val json = AppJson.parseToJsonElement(body).jsonObject
+                    val tag = json["tag_name"]?.jsonPrimitive?.content.orEmpty()
+                    val assets = json["assets"]?.jsonArray.orEmpty()
+                    val apkUrl = assets.firstOrNull()?.jsonObject?.get("browser_download_url")?.jsonPrimitive?.content
+                        ?: json["html_url"]?.jsonPrimitive?.content.orEmpty()
+                    tag to apkUrl
+                }.getOrNull()
+            }
+            checkingUpdate = false
+            if (result == null || result.first.isBlank()) {
+                if (!silentIfLatest) Toast.makeText(context, "Could not check for updates.", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val latestClean = result.first.removePrefix("v")
+            if (latestClean != BuildConfig.VERSION_NAME && latestClean.isNotBlank()) {
+                updateInfo = result
+            } else if (!silentIfLatest) {
+                Toast.makeText(context, "You are on the latest version (${BuildConfig.VERSION_NAME})", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    LaunchedEffect(autoUpdate) {
+        if (autoUpdate) checkForUpdates(silentIfLatest = true)
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = LocalBottomPadding.current)) {
         ScreenHeader("Settings", onBack)
@@ -45,12 +95,30 @@ fun SettingsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit) {
             Choice("Preferred subtitle language", listOf("English" to "en", "Hindi" to "hi", "Japanese" to "ja"), s.subtitleLanguage) { v ->
                 set { it.copy(subtitleLanguage = v) }
             }
+            Group("Updates")
+            Toggle("Auto update", autoUpdate) { autoUpdate = it }
+            ActionRow(if (checkingUpdate) "Checking for updates..." else "Check for updates") { checkForUpdates(silentIfLatest = false) }
             Group("Privacy")
             ActionRow("Clear search history") { confirmClear = "search" }
             ActionRow("Clear watch history") { confirmClear = "watch" }
             ActionRow("Privacy policy and About") { onNavigate(Routes.ABOUT) }
             Text("Version ${BuildConfig.VERSION_NAME}", Modifier.padding(8.dp))
         }
+    }
+
+    updateInfo?.let { (tag, url) ->
+        AlertDialog(
+            onDismissRequest = { updateInfo = null },
+            title = { Text("Update Available ($tag)") },
+            text = { Text("A new version of AninetBox is ready. Current version: ${BuildConfig.VERSION_NAME}.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    updateInfo = null
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                }) { Text("Download & Install") }
+            },
+            dismissButton = { TextButton(onClick = { updateInfo = null }) { Text("Later") } },
+        )
     }
 
     confirmClear?.let { what ->
