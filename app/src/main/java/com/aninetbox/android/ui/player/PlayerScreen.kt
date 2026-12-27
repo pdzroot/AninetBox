@@ -148,6 +148,7 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
             videoSurface(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
 
             // Details, action pills, range chips, and 2-column episode grid below player.
+            val isMovie = contentId.startsWith("tmdb-movie-") || contentId.startsWith("open-")
             val episodes = state.episodes
             val chunkSize = 50
             val chunks = remember(episodes) { episodes.chunked(chunkSize) }
@@ -192,8 +193,8 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                     }
                 }
 
-                // Icon-only Previous / Play-Pause / Next on LEFT + Skip Intro (+85s) on RIGHT.
-                item {
+                // Icon-only Previous / Play-Pause / Next on LEFT + Skip Intro (+85s) on RIGHT (episodic content only).
+                if (!isMovie) item {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -307,6 +308,37 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                     }
                 }
 
+                // Movie Player: clean "Servers :" pill row matching reference screenshot (no extra warning text or fake comments).
+                if (isMovie && state.servers.isNotEmpty()) {
+                    item {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            item {
+                                Text("Servers :", color = Color.White, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
+                            }
+                            items(state.servers.size) { index ->
+                                val active = (state.manualServer ?: 0) == index
+                                Box(
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(if (active) Color.White else Color(0xFF1F2233))
+                                        .clickable { vm.selectServer(index) }
+                                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                                ) {
+                                    Text(
+                                        state.servers[index],
+                                        color = if (active) Color.Black else Color.White,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Real Audio Language selector row below action pills (only for AninetBox API anime).
                 if (contentId.startsWith("al-")) {
                     item {
@@ -376,8 +408,8 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                     }
                 }
 
-                // Episodes count header with working Grid / List toggle.
-                if (episodes.isNotEmpty()) {
+                // Episodes count header with working Grid / List toggle (hidden for single movies).
+                if (!isMovie && episodes.isNotEmpty()) {
                     item {
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
@@ -646,18 +678,42 @@ private fun PlayerControls(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val duration = state.duration.coerceAtLeast(1)
+            val progress = scrub ?: (state.position.toFloat() / duration).coerceIn(0f, 1f)
             Text(formatTime(scrub?.let { (it * duration).toLong() } ?: state.position), color = Color.White, style = MaterialTheme.typography.labelSmall)
-            Slider(
-                value = scrub ?: (state.position.toFloat() / duration).coerceIn(0f, 1f),
-                onValueChange = { scrub = it },
-                onValueChangeFinished = { scrub?.let { vm.seekTo((it * duration).toLong()) }; scrub = null },
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = Violet,
-                    inactiveTrackColor = Color.White.copy(alpha = 0.28f),
-                ),
-                modifier = Modifier.weight(1f).height(24.dp).padding(horizontal = 6.dp),
-            )
+            // Sleek YouTube-style thin seek bar.
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(28.dp)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.28f)),
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth(progress)
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(Color.White),
+                )
+                Slider(
+                    value = progress,
+                    onValueChange = { scrub = it },
+                    onValueChangeFinished = { scrub?.let { vm.seekTo((it * duration).toLong()) }; scrub = null },
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color.White,
+                        activeTrackColor = Color.Transparent,
+                        inactiveTrackColor = Color.Transparent,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Text(formatTime(state.duration), color = Color.White, style = MaterialTheme.typography.labelSmall)
             Control(if (landscape) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, "Fullscreen", onClick = onRotate)
         }
