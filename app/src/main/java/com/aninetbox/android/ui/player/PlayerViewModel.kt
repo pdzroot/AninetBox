@@ -26,6 +26,7 @@ data class PlayerUiState(
     val label: String = "",
     val playing: Boolean = false,
     val buffering: Boolean = true,
+    val statusText: String = "Finding playable source...",
     val position: Long = 0,
     val duration: Long = 0,
     val error: String? = null,
@@ -119,7 +120,7 @@ class PlayerViewModel(
         loadJob?.cancel()
         player.stop()
         player.clearMediaItems()
-        _state.update { it.copy(buffering = true, error = null) }
+        _state.update { it.copy(buffering = true, error = null, statusText = "Finding playable source...") }
         loadJob = viewModelScope.launch {
             try {
                 settings = container.settings.current()
@@ -202,7 +203,7 @@ class PlayerViewModel(
                 }
             }
             .build()
-        _state.update { it.copy(error = null, buffering = true) }
+        _state.update { it.copy(error = null, buffering = true, statusText = "Preparing video...") }
         player.setMediaItem(item, position)
         player.prepare()
         player.play()

@@ -93,7 +93,14 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
             onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),
         )
-        if (state.buffering) CircularProgressIndicator(Modifier.align(Alignment.Center).size(84.dp), color = Violet)
+        if (state.buffering) Column(
+            Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CircularProgressIndicator(Modifier.size(64.dp), color = Violet)
+            Text(state.statusText, color = Color.White.copy(0.85f), style = MaterialTheme.typography.bodyMedium)
+        }
         state.error?.let {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(0.85f)), contentAlignment = Alignment.Center) { ErrorState(it, vm::retry) }
         }
