@@ -140,7 +140,12 @@ fun AppNavigation() {
                         )
                     }
                     composable("player/{contentId}/{episodeId}") {
-                        PlayerScreen(it.arguments?.getString("contentId").orEmpty(), it.arguments?.getString("episodeId").orEmpty(), back)
+                        PlayerScreen(
+                            it.arguments?.getString("contentId").orEmpty(),
+                            it.arguments?.getString("episodeId").orEmpty(),
+                            onBack = back,
+                            onOpenDownloads = { nav.navigate(Tab.DOWNLOAD.route) },
+                        )
                     }
                 }
             }

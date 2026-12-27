@@ -48,13 +48,23 @@ import com.aninetbox.android.ui.components.*
 import com.aninetbox.android.ui.theme.AccentBrush
 import com.aninetbox.android.ui.theme.Muted
 import com.aninetbox.android.ui.theme.Violet
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.delay
 
+private enum class PopoverPage {
+    NONE, MAIN, SERVER_ROUTE, SUB_SERVERS, DUB_SERVERS, AUDIO_SUBS, SUBTITLE_STYLE, QUALITY, PREFERENCES
+}
 private data class Choice(val label: String, val selected: Boolean, val pick: () -> Unit)
 private enum class Menu(val title: String) { SPEED("Playback speed"), QUALITY("Quality"), AUDIO("Audio"), SUBTITLES("Subtitles"), SERVER("Server") }
 
 @Composable
-fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
+fun PlayerScreen(
+    contentId: String,
+    episodeId: String,
+    onBack: () -> Unit,
+    onOpenDownloads: () -> Unit = {},
+) {
     val container = LocalContainer.current
     val context = LocalContext.current
     val view = LocalView.current
@@ -97,11 +107,31 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
         if (controls && state.playing && menu == null) { delay(4000); controls = false }
     }
 
+    var isHolding2x by remember { mutableStateOf(false) }
+
     val videoSurface: @Composable (Modifier) -> Unit = { boxModifier ->
         Box(
             boxModifier
                 .background(Color.Black)
-                .clickable(remember { MutableInteractionSource() }, indication = null) { controls = !controls },
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = { controls = !controls },
+                        onDoubleTap = { offset ->
+                            if (offset.x < size.width / 2f) vm.rewind() else vm.forward()
+                        },
+                        onLongPress = {
+                            isHolding2x = true
+                            vm.player.setPlaybackSpeed(2f)
+                        },
+                        onPress = {
+                            tryAwaitRelease()
+                            if (isHolding2x) {
+                                isHolding2x = false
+                                vm.player.setPlaybackSpeed(state.speed)
+                            }
+                        },
+                    )
+                },
         ) {
             AndroidView(
                 factory = {
@@ -114,6 +144,21 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                 onRelease = { it.player = null },
                 modifier = Modifier.fillMaxSize(),
             )
+            if (isHolding2x) {
+                Row(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 12.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("2x", color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                    Icon(Icons.Rounded.FastForward, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                }
+            }
             if (state.buffering) Column(
                 Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -272,7 +317,7 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                         item {
                             ActionPill(
                                 text = if (inList) "In My List" else "My List",
-                                icon = if (inList) Icons.Rounded.Check else Icons.Rounded.Add,
+                                icon = if (inList) Icons.Rounded.BookmarkAdded else Icons.Rounded.BookmarkBorder,
                             ) { vm.toggleList() }
                         }
                         item {
@@ -287,6 +332,11 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                                     putExtra(Intent.EXTRA_TEXT, "Watching ${state.title} (${state.label}) on AninetBox!")
                                 }
                                 context.startActivity(Intent.createChooser(send, "Share"))
+                            }
+                        }
+                        item {
+                            ActionPill(text = "View Downloads", icon = Icons.Rounded.DownloadDone) {
+                                onOpenDownloads()
                             }
                         }
                     }
@@ -635,24 +685,61 @@ private fun PlayerControls(
         // Subtle top-left back button for navigation.
         Control(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = { showSettings = false; onBack() })
 
-        // Center translucent glass Play/Pause circle matching reference screenshot.
+        // Center translucent glass Prev · Play/Pause · Next controls matching reference screenshot.
         if (state.error == null && !state.buffering) {
-            Box(
-                Modifier
-                    .align(Alignment.Center)
-                    .size(if (landscape) 64.dp else 54.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.52f))
-                    .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
-                    .clickable { vm.togglePlay() },
-                contentAlignment = Alignment.Center,
+            Row(
+                Modifier.align(Alignment.Center),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (landscape) 24.dp else 16.dp),
             ) {
-                Icon(
-                    if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    "Play or pause",
-                    tint = Color.White,
-                    modifier = Modifier.size(if (landscape) 34.dp else 28.dp),
-                )
+                Box(
+                    Modifier
+                        .size(if (landscape) 46.dp else 40.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.48f))
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                        .clickable(enabled = state.hasPrevious) { vm.previous() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.SkipPrevious,
+                        "Previous",
+                        tint = if (state.hasPrevious) Color.White else Color.White.copy(0.3f),
+                        modifier = Modifier.size(if (landscape) 26.dp else 22.dp),
+                    )
+                }
+                Box(
+                    Modifier
+                        .size(if (landscape) 64.dp else 54.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.52f))
+                        .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                        .clickable { vm.togglePlay() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        "Play or pause",
+                        tint = Color.White,
+                        modifier = Modifier.size(if (landscape) 34.dp else 28.dp),
+                    )
+                }
+                Box(
+                    Modifier
+                        .size(if (landscape) 46.dp else 40.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.48f))
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                        .clickable(enabled = state.hasNext) { vm.next() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.SkipNext,
+                        "Next",
+                        tint = if (state.hasNext) Color.White else Color.White.copy(0.3f),
+                        modifier = Modifier.size(if (landscape) 26.dp else 22.dp),
+                    )
+                }
             }
         }
 
