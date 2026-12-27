@@ -56,7 +56,13 @@ class ContentRepository(
 
     suspend fun browse(filters: Filters, page: Int, search: String? = null, genres: List<String>? = null): ContentPage {
         when (filters.category) {
-            Category.MOVIES -> return ContentPage(localFilter(OpenMovies.all, filters, search), false)
+            Category.MOVIES -> {
+                val query = search ?: "avengers"
+                val tmdbMovies = runCatching { searchTmdb(query, "movie") }.getOrDefault(emptyList())
+                val tmdbTv = if (search == null) runCatching { searchTmdb("game", "tv") }.getOrDefault(emptyList()) else emptyList()
+                val combined = (tmdbMovies + tmdbTv + localFilter(OpenMovies.all, filters, search)).distinctBy { it.id }
+                return ContentPage(combined, false)
+            }
             Category.MY_VIDEOS -> return ContentPage(localFilter(myVideos.first(), filters, search), false)
             else -> Unit
         }
@@ -87,12 +93,73 @@ class ContentRepository(
         return ContentPage(result.media.map { it.toContent(lang) }, result.pageInfo?.hasNextPage == true)
     }
 
-    /** Matches in the bundled films and the user's own videos; works offline. */
-    suspend fun searchLocal(query: String): List<Content> = localFilter(OpenMovies.all + myVideos.first(), Filters(), query)
+    /** Matches in the bundled films, user's own videos, and real TMDB movies/TV shows. */
+    suspend fun searchLocal(query: String): List<Content> {
+        val local = localFilter(OpenMovies.all + myVideos.first(), Filters(), query)
+        val movies = runCatching { searchTmdb(query, "movie") }.getOrDefault(emptyList())
+        val tv = runCatching { searchTmdb(query, "tv") }.getOrDefault(emptyList())
+        return (movies + tv + local).distinctBy { it.id }
+    }
+
+    /** Searches real TMDB movies or TV shows via the AninetBox API. */
+    suspend fun searchTmdb(query: String, type: String): List<Content> = withContext(Dispatchers.IO) {
+        val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+        val url = "${ApiConfig.STREAM_BASE_URL}/api/search?query=$encoded&type=$type"
+        val request = Request.Builder().url(url).get().build()
+        val body = streamClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@withContext emptyList()
+            response.body?.string().orEmpty()
+        }
+        if (body.isBlank()) return@withContext emptyList()
+        val dto = AppJson.decodeFromString(TmdbSearchResponseDto.serializer(), body)
+        dto.results.map { item ->
+            val hdPoster = item.poster?.replace("/w185/", "/w500/")
+            val prefix = if (type == "tv") "tmdb-tv-" else "tmdb-movie-"
+            val cType = if (type == "tv") ContentType.WEB_SERIES else ContentType.MOVIE
+            val id = "$prefix${item.id}"
+            Content(
+                id = id,
+                title = item.title.ifBlank { "Untitled" },
+                type = cType,
+                poster = hdPoster,
+                backdrop = hdPoster,
+                year = item.year?.toIntOrNull(),
+                episodes = listOf(Episode("$id-1", 1, 1, if (type == "tv") "Episode 1" else "Full Movie", hdPoster)),
+            )
+        }
+    }
 
     suspend fun details(id: String): Content {
         OpenMovies.all.firstOrNull { it.id == id }?.let { return it }
         if (id.startsWith("own-")) return myVideos.first().firstOrNull { it.id == id } ?: error("This video was removed.")
+        if (id.startsWith("tmdb-movie-") || id.startsWith("tmdb-tv-")) {
+            val isTv = id.startsWith("tmdb-tv-")
+            val tmdbId = id.removePrefix(if (isTv) "tmdb-tv-" else "tmdb-movie-").toIntOrNull()
+                ?: error("Unknown TMDB title.")
+            val metaUrl = if (isTv) "${ApiConfig.STREAM_BASE_URL}/api/tv/play?tmdb_id=$tmdbId&season=1&episode=1&audio=en"
+            else "${ApiConfig.STREAM_BASE_URL}/api/movie/play?tmdb_id=$tmdbId&audio=en"
+            val meta = withContext(Dispatchers.IO) {
+                runCatching {
+                    val req = Request.Builder().url(metaUrl).get().build()
+                    val body = streamClient.newCall(req).execute().use { it.body?.string().orEmpty() }
+                    AppJson.decodeFromString(TmdbPlayMetaDto.serializer(), body)
+                }.getOrNull()
+            }
+            val title = meta?.title?.takeIf { it.isNotBlank() } ?: if (isTv) "TV Show #$tmdbId" else "Movie #$tmdbId"
+            val poster = meta?.poster
+            val backdrop = meta?.backdrop ?: poster
+            val epLabel = if (isTv) "Episode 1" else "Full Movie"
+            return Content(
+                id = id,
+                title = title,
+                type = if (isTv) ContentType.WEB_SERIES else ContentType.MOVIE,
+                poster = poster,
+                backdrop = backdrop,
+                description = meta?.overview.orEmpty(),
+                year = meta?.year?.toIntOrNull(),
+                episodes = listOf(Episode("$id-1", 1, 1, epLabel, backdrop ?: poster)),
+            )
+        }
         val mediaId = id.removePrefix("al-").toIntOrNull() ?: error("Unknown title.")
         val data = fetch(Queries.DETAILS, buildJsonObject { put("id", mediaId) })
         val media = data["Media"]?.let { AppJson.decodeFromJsonElement(MediaDto.serializer(), it) } ?: error("Title not found.")

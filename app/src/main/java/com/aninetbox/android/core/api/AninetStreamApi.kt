@@ -63,3 +63,27 @@ data class AnimePlayResponseDto(
     val allServers: List<StreamServerDto> = emptyList(),
     val sources: List<StreamServerDto> = emptyList(),
 )
+
+@Serializable
+data class TmdbSearchItemDto(
+    val id: Int,
+    val title: String = "",
+    val poster: String? = null,
+    val year: String? = null,
+)
+
+@Serializable
+data class TmdbSearchResponseDto(
+    val success: Boolean = false,
+    val results: List<TmdbSearchItemDto> = emptyList(),
+)
+
+@Serializable
+data class TmdbPlayMetaDto(
+    val success: Boolean = false,
+    val title: String? = null,
+    val year: String? = null,
+    val poster: String? = null,
+    val backdrop: String? = null,
+    val overview: String? = null,
+)
