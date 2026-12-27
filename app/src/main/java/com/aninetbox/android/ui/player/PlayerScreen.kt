@@ -54,24 +54,30 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     var controls by remember { mutableStateOf(true) }
     var menu by remember { mutableStateOf<Menu?>(null) }
-    var landscape by remember { mutableStateOf(true) }
+    var landscape by remember { mutableStateOf(false) }
     val activity = context as? Activity
 
     DisposableEffect(Unit) {
-        val window = activity?.window
-        val insets = window?.let { WindowCompat.getInsetsController(it, view) }
-        insets?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        insets?.hide(WindowInsetsCompat.Type.systemBars())
         view.keepScreenOn = true
         onDispose {
+            val window = activity?.window
+            val insets = window?.let { WindowCompat.getInsetsController(it, view) }
             insets?.show(WindowInsetsCompat.Type.systemBars())
             view.keepScreenOn = false
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
     LaunchedEffect(landscape) {
-        activity?.requestedOrientation =
-            if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        val window = activity?.window
+        val insets = window?.let { WindowCompat.getInsetsController(it, view) }
+        if (landscape) {
+            insets?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            insets?.hide(WindowInsetsCompat.Type.systemBars())
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            insets?.show(WindowInsetsCompat.Type.systemBars())
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.pause() }
     LaunchedEffect(controls, state.playing, menu) {
