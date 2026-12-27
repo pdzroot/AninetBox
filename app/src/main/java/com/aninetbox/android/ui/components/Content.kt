@@ -101,7 +101,13 @@ fun ContentCarousel(title: String, items: List<Content>, onOpen: (String) -> Uni
 }
 
 @Composable
-fun FeaturedBanner(items: List<Content>, inList: Set<String>, onOpen: (String) -> Unit, onToggleList: (Content) -> Unit) {
+fun FeaturedBanner(
+    items: List<Content>,
+    inList: Set<String>,
+    onOpen: (String) -> Unit,
+    addTopSpacing: Boolean = true,
+    onToggleList: (Content) -> Unit,
+) {
     if (items.isEmpty()) return
     val pager = rememberPagerState { items.size }
     val cardShape = RoundedCornerShape(20.dp)
@@ -115,8 +121,7 @@ fun FeaturedBanner(items: List<Content>, inList: Set<String>, onOpen: (String) -
     Column(
         Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(top = 60.dp),
+            .then(if (addTopSpacing) Modifier.statusBarsPadding().padding(top = 60.dp) else Modifier.padding(top = 6.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         HorizontalPager(

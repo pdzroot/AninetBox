@@ -198,7 +198,7 @@ fun ExploreScreen(
         }
         if ((mode == "movies" || mode == "anime") && state.items.isNotEmpty()) {
             val heroItems = remember(state.items) { state.items.take(5) }
-            FeaturedBanner(heroItems, emptySet(), onOpen) {}
+            FeaturedBanner(heroItems, emptySet(), onOpen, addTopSpacing = false) {}
             Spacer(Modifier.height(6.dp))
         }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
