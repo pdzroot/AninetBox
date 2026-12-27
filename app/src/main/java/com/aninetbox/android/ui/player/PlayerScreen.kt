@@ -281,28 +281,12 @@ fun PlayerScreen(contentId: String, episodeId: String, onBack: () -> Unit) {
                             }
                         }
                         item {
-                            ActionPill(text = "Server", icon = Icons.Rounded.Dns) { menu = Menu.SERVER }
-                        }
-                        item {
                             ActionPill(text = "Share", icon = Icons.Rounded.Share) {
                                 val send = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, "Watching ${state.title} (${state.label}) on AninetBox!")
                                 }
                                 context.startActivity(Intent.createChooser(send, "Share"))
-                            }
-                        }
-                        item {
-                            ActionPill(text = "Fullscreen", icon = Icons.Rounded.Fullscreen) { landscape = true }
-                        }
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && activity != null) {
-                            item {
-                                ActionPill(text = "PiP", icon = Icons.Rounded.PictureInPictureAlt) {
-                                    val params = android.app.PictureInPictureParams.Builder()
-                                        .setAspectRatio(android.util.Rational(16, 9))
-                                        .build()
-                                    activity.enterPictureInPictureMode(params)
-                                }
                             }
                         }
                     }
@@ -676,13 +660,14 @@ private fun PlayerControls(
         if (showSettings) {
             val activeServerName = state.servers.getOrNull(state.manualServer ?: 0) ?: "Auto"
             val subStatus = if (state.text.any { it.selected }) "On" else "Off"
-            val audioLabel = when (state.selectedAudio) {
-                "hi" -> "Hindi"
-                "en" -> "English"
-                "ta" -> "Tamil"
-                "te" -> "Telugu"
-                else -> "Japanese"
-            }
+            val realAudioLabel = state.audio.firstOrNull { it.selected }?.label
+                ?: when (state.selectedAudio) {
+                    "hi" -> "Hindi"
+                    "en" -> "English"
+                    "ta" -> "Tamil"
+                    "te" -> "Telugu"
+                    else -> "Japanese"
+                }
             Column(
                 Modifier
                     .align(Alignment.BottomEnd)
@@ -696,7 +681,7 @@ private fun PlayerControls(
                 SettingsMenuRow(Icons.Rounded.Dns, "Server Route", activeServerName) {
                     showSettings = false; onMenu(Menu.SERVER)
                 }
-                SettingsMenuRow(Icons.Rounded.Headset, "Audio & Subtitles", "$audioLabel · $subStatus") {
+                SettingsMenuRow(Icons.Rounded.Headset, "Audio & Subtitles", "$realAudioLabel · $subStatus") {
                     showSettings = false; onMenu(Menu.AUDIO)
                 }
                 SettingsMenuRow(Icons.Rounded.HighQuality, "Quality", "Auto") {
@@ -773,10 +758,12 @@ private fun PlayerControls(
                 ) {
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && activity != null) {
                         Control(Icons.Rounded.PictureInPictureAlt, "PiP") {
-                            val params = android.app.PictureInPictureParams.Builder()
-                                .setAspectRatio(android.util.Rational(16, 9))
-                                .build()
-                            activity.enterPictureInPictureMode(params)
+                            runCatching {
+                                val params = android.app.PictureInPictureParams.Builder()
+                                    .setAspectRatio(android.util.Rational(16, 9))
+                                    .build()
+                                activity.enterPictureInPictureMode(params)
+                            }
                         }
                     }
                     Control(Icons.Rounded.ClosedCaption, "Subtitles") { showSettings = false; onMenu(Menu.SUBTITLES) }
