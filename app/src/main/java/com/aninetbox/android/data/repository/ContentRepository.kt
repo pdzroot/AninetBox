@@ -25,8 +25,9 @@ class ContentRepository(
 ) {
     private val cache = ConcurrentHashMap<String, Pair<Long, JsonObject>>()
     private val streamClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .callTimeout(60, TimeUnit.SECONDS)
         .build()
 
     val myVideos: Flow<List<Content>> = dao.myVideos().map { groupVideos(it) }
