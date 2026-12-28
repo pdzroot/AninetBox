@@ -558,7 +558,7 @@ fun PlayerScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showDownloadDialog = false
-                    vm.downloadCurrent(context)
+                    vm.downloadCurrent(context, dlAudio, dlQuality)
                 }) { Text("Download Now") }
             },
             dismissButton = {

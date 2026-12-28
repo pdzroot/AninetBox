@@ -306,14 +306,20 @@ class PlayerViewModel(
         }
     }
 
-    fun downloadCurrent(context: Context) {
+    fun downloadCurrent(context: Context, audioCode: String = _state.value.selectedAudio, selectedQuality: Int = 0) {
         val c = content ?: return
         val e = episode ?: return
-        val url = sources.getOrNull(activeSource)?.url?.takeIf { it.startsWith("https://") }
-            ?: sources.firstOrNull { it.url.startsWith("https://") }?.url
-            ?: return
         viewModelScope.launch {
-            val quality = container.settings.current().quality
+            val quality = if (selectedQuality > 0) selectedQuality else container.settings.current().quality
+            val resolved = if (audioCode != _state.value.selectedAudio &&
+                (contentId.startsWith("al-") || contentId.startsWith("tmdb-movie-") || contentId.startsWith("tmdb-tv-"))
+            ) {
+                runCatching { container.content.resolveEpisodeSources(contentId, e, audioCode) }.getOrNull()
+            } else null
+            val url = resolved?.firstOrNull { it.url.startsWith("https://") }?.url
+                ?: sources.getOrNull(activeSource)?.url?.takeIf { it.startsWith("https://") }
+                ?: sources.firstOrNull { it.url.startsWith("https://") }?.url
+                ?: return@launch
             container.library.saveDownload(c, e)
             android.widget.Toast.makeText(context, "Starting download…", android.widget.Toast.LENGTH_SHORT).show()
             container.downloads.start(e.id, url, quality) { message ->
