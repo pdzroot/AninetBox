@@ -32,6 +32,7 @@ data class PlayerUiState(
     val episodes: List<Episode> = emptyList(),
     val seasons: List<SeasonRef> = emptyList(),
     val activeSeasonId: String = "",
+    val moreMovies: List<Content> = emptyList(),
     val playing: Boolean = false,
     val buffering: Boolean = true,
     val statusText: String = "Finding playable source...",
@@ -167,6 +168,16 @@ class PlayerViewModel(
                         speed = settings.speed,
                     )
                 }
+                val isMovie = contentId.startsWith("tmdb-movie-") || contentId.startsWith("open-")
+                if (isMovie) {
+                    viewModelScope.launch {
+                        val related = runCatching { container.content.trendingIndia("movie") }
+                            .getOrDefault(emptyList())
+                            .filter { it.id != contentId }
+                            .take(12)
+                        _state.update { it.copy(moreMovies = related) }
+                    }
+                }
                 sources = when {
                     offlineItem != null -> listOf(VideoSource("Downloaded", ""))
                     current.sources.isNotEmpty() -> current.sources.filter { it.url.startsWith("https://") }
@@ -279,6 +290,42 @@ class PlayerViewModel(
         if (episodeId == episode?.id) return
         save()
         load(episodeId)
+    }
+
+    fun playOther(newContentId: String, newEpisodeId: String) {
+        save()
+        loadJob?.cancel()
+        player.stop()
+        player.clearMediaItems()
+        _state.update { it.copy(buffering = true, error = null, statusText = "Finding playable source...") }
+        loadJob = viewModelScope.launch {
+            try {
+                val found = container.content.details(newContentId)
+                val targetEp = found.episodes.firstOrNull { it.id == newEpisodeId } ?: found.episodes.firstOrNull() ?: error("Movie not found.")
+                content = found
+                episode = targetEp
+                _state.update {
+                    it.copy(
+                        title = found.title,
+                        label = found.type.label,
+                        rating = found.rating?.let { r -> "%.1f".format(r / 10f) },
+                        year = found.year,
+                        currentEpisodeId = targetEp.id,
+                        episodes = found.episodes,
+                        moreMovies = it.moreMovies.filter { m -> m.id != newContentId },
+                    )
+                }
+                val resolved = container.content.resolveEpisodeSources(newContentId, targetEp, _state.value.selectedAudio)
+                if (resolved.isEmpty()) error("No playable stream found.")
+                sources = resolved
+                _state.update { it.copy(servers = resolved.map { s -> s.name }, manualServer = null) }
+                startSource(0, 0L)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(buffering = false, error = e.userMessage()) }
+            }
+        }
     }
 
     /** Switches to another AniList season (different contentId) and updates the episode grid. */

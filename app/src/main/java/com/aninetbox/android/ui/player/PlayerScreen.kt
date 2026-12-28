@@ -427,6 +427,33 @@ fun PlayerScreen(
                     }
                 }
 
+                // Movie Player: "More Movies" 3-column poster grid below Servers.
+                if (isMovie && state.moreMovies.isNotEmpty()) {
+                    item {
+                        Text(
+                            "More Movies",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
+                    val movieRows = state.moreMovies.chunked(3)
+                    items(movieRows) { rowItems ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            rowItems.forEach { movie ->
+                                ContentPoster(movie, { movieId ->
+                                    val firstEp = movie.episodes.firstOrNull()?.id ?: "$movieId-1"
+                                    vm.playOther(movieId, firstEp)
+                                }, Modifier.weight(1f))
+                            }
+                            repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+
                 // Episodes count header with working Grid / List toggle (hidden for single movies).
                 if (!isMovie && episodes.isNotEmpty()) {
                     item {
