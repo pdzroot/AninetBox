@@ -143,7 +143,9 @@ class PlayerViewModel(
                     // A downloaded file stays playable even if its catalogue entry is gone.
                     offlineContent(episodeId) ?: throw e
                 }
-                val current = found.episodes.firstOrNull { it.id == episodeId } ?: error("Episode not found.")
+                val current = found.episodes.firstOrNull { it.id == episodeId }
+                    ?: found.episodes.firstOrNull()
+                    ?: error("Episode not found.")
                 content = found
                 episode = current
                 val index = found.episodes.indexOf(current)
