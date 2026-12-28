@@ -233,7 +233,7 @@ fun PlayerScreen(
                                 Text("$y", color = Muted, style = MaterialTheme.typography.labelLarge)
                             }
                             Text(
-                                "S${state.seasonNumber} E${state.episodeNumber}",
+                                if (isMovie) "Movie" else "S${state.seasonNumber} E${state.episodeNumber}",
                                 color = Muted,
                                 style = MaterialTheme.typography.labelLarge,
                             )
