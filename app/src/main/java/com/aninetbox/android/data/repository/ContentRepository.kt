@@ -251,11 +251,11 @@ class ContentRepository(
 
     /** AniList stores each season as its own entry, linked by PREQUEL and SEQUEL relations. */
     private fun seasonsOf(root: MediaDto): List<SeasonRef> {
-        val series = setOf("TV", "TV_SHORT", "ONA")
-        if (root.format !in series) return emptyList()
+        val allowed = if (root.format == "TV") setOf("TV") else setOf("TV", "TV_SHORT", "ONA")
+        if (root.format !in allowed) return emptyList()
         val found = LinkedHashMap<Int, MediaDto>()
         fun walk(node: MediaDto) {
-            if (node.format in series) found.putIfAbsent(node.id, node)
+            if (node.format in allowed) found.putIfAbsent(node.id, node)
             node.relations?.edges.orEmpty()
                 .filter { it.relationType == "PREQUEL" || it.relationType == "SEQUEL" }
                 .mapNotNull { it.node }
