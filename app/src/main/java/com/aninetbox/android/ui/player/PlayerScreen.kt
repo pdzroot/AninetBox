@@ -188,7 +188,7 @@ fun PlayerScreen(
     if (landscape) {
         videoSurface(Modifier.fillMaxSize())
     } else {
-        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding()) {
             // Top 16:9 actual video playback surface.
             videoSurface(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
 
