@@ -1,5 +1,6 @@
 package com.aninetbox.android.ui.downloads
 
+import android.os.StatFs
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,35 +39,76 @@ fun DownloadsScreen(onPlay: (String, String) -> Unit) {
         scope.launch { container.library.deleteDownload(item.episodeId) }
     }
 
+    val context = LocalContext.current
+    val availableSpace = remember {
+        runCatching {
+            val stat = StatFs(context.filesDir.path)
+            Formatter.formatFileSize(context, stat.availableBlocksLong * stat.blockSizeLong)
+        }.getOrNull()
+    }
+
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Downloads")
+        availableSpace?.let { space ->
+            Text(
+                "$space available on this device",
+                color = Muted,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(start = 16.dp, bottom = 10.dp),
+            )
+        }
         if (items.isEmpty()) {
             EmptyState(
-                "No downloads", "Free movies and your own videos can be saved for offline viewing. Official streaming links cannot be downloaded.",
+                "No downloads", "Download movies, anime, or TV episodes to watch offline.",
                 icon = Icons.Rounded.Download,
             )
         } else LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = LocalBottomPadding.current),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (done.isNotEmpty()) item { Text("Downloaded", style = MaterialTheme.typography.titleLarge) }
+            if (active.isNotEmpty()) item {
+                Text("In Progress  ${active.size}", style = MaterialTheme.typography.titleMedium)
+            }
+            items(active, key = { it.episodeId }) { item ->
+                val status = statuses[item.episodeId]
+                var menuOpen by remember { mutableStateOf(false) }
+                DownloadCard(item, status) {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Rounded.MoreVert, "Options")
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            if (status != null) {
+                                if (status.paused || status.failed) {
+                                    DropdownMenuItem(
+                                        text = { Text(if (status.failed) "Retry" else "Resume") },
+                                        onClick = {
+                                            menuOpen = false
+                                            if (status.failed) container.downloads.retry(item.episodeId) else container.downloads.resume(item.episodeId)
+                                        },
+                                    )
+                                } else {
+                                    DropdownMenuItem(
+                                        text = { Text("Pause") },
+                                        onClick = { menuOpen = false; container.downloads.pause(item.episodeId) },
+                                    )
+                                }
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Cancel") },
+                                onClick = { menuOpen = false; delete(item) },
+                            )
+                        }
+                    }
+                }
+            }
+            if (done.isNotEmpty()) item {
+                Text("Downloaded  ${done.size}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
+            }
             items(done, key = { it.episodeId }) { item ->
                 DownloadCard(item, statuses[item.episodeId]) {
                     IconButton(onClick = { onPlay(item.contentId, item.episodeId) }) { Icon(Icons.Rounded.PlayCircle, "Play offline") }
                     IconButton(onClick = { delete(item) }) { Icon(Icons.Rounded.Delete, "Delete") }
-                }
-            }
-            if (active.isNotEmpty()) item { Text("Downloading", style = MaterialTheme.typography.titleLarge) }
-            items(active, key = { it.episodeId }) { item ->
-                val status = statuses[item.episodeId]
-                DownloadCard(item, status) {
-                    if (status != null) {
-                        if (status.paused || status.failed) IconButton(onClick = {
-                            if (status.failed) container.downloads.retry(item.episodeId) else container.downloads.resume(item.episodeId)
-                        }) { Icon(Icons.Rounded.PlayArrow, "Resume") }
-                        else IconButton(onClick = { container.downloads.pause(item.episodeId) }) { Icon(Icons.Rounded.Pause, "Pause") }
-                    }
-                    IconButton(onClick = { delete(item) }) { Icon(Icons.Rounded.Close, "Cancel") }
                 }
             }
         }
