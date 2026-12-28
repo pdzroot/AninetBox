@@ -533,18 +533,19 @@ fun PlayerScreen(
     }
 
     if (showDownloadDialog) {
+        val isMovieDialog = contentId.startsWith("tmdb-movie-") || contentId.startsWith("open-")
         var dlAudio by remember { mutableStateOf(state.selectedAudio) }
         var dlQuality by remember { mutableStateOf(720) }
         val audioOpts = listOf("ja" to "Sub (JA)", "en" to "Dub (EN)", "hi" to "Hindi", "ta" to "Tamil", "te" to "Telugu")
         val qualityOpts = listOf(
-            360 to "360p · ~90 MB",
-            480 to "480p · ~160 MB",
-            720 to "720p · ~280 MB",
-            1080 to "1080p · ~520 MB",
+            360 to "360p · SD",
+            480 to "480p · SD",
+            720 to "720p · HD",
+            1080 to "1080p · Full HD",
         )
         AlertDialog(
             onDismissRequest = { showDownloadDialog = false },
-            title = { Text("Download Episode ${state.episodeNumber}") },
+            title = { Text(if (isMovieDialog) "Download ${state.title.ifBlank { "Movie" }}" else "Download Episode ${state.episodeNumber}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Audio Language", style = MaterialTheme.typography.labelLarge, color = Muted)
@@ -562,7 +563,7 @@ fun PlayerScreen(
                             }
                         }
                     }
-                    Text("Quality & Estimated Size", style = MaterialTheme.typography.labelLarge, color = Muted)
+                    Text("Quality", style = MaterialTheme.typography.labelLarge, color = Muted)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         qualityOpts.forEach { (q, label) ->
                             val selected = dlQuality == q
