@@ -297,10 +297,12 @@ class PlayerViewModel(
         loadJob?.cancel()
         player.stop()
         player.clearMediaItems()
+        val cached = _state.value.moreMovies.firstOrNull { it.id == newContentId }
         _state.update { it.copy(buffering = true, error = null, statusText = "Loading Servers...") }
         loadJob = viewModelScope.launch {
             try {
-                val found = container.content.details(newContentId)
+                // Reuse already-loaded movie metadata to avoid duplicate API calls and 429 rate limits.
+                val found = cached ?: container.content.details(newContentId)
                 val targetEp = found.episodes.firstOrNull { it.id == newEpisodeId } ?: found.episodes.firstOrNull() ?: error("Movie not found.")
                 content = found
                 episode = targetEp
