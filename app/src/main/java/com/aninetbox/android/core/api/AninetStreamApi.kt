@@ -96,3 +96,22 @@ data class TmdbPlayMetaDto(
     val overview: String? = null,
     val seasons: List<TmdbSeasonDto> = emptyList(),
 )
+
+@Serializable
+data class TrendingIndiaItemDto(
+    val id: Int = 0,
+    val tmdbId: Int? = null,
+    val type: String = "movie",
+    val title: String = "",
+    val overview: String? = null,
+    val year: String? = null,
+    val poster: String? = null,
+    val backdrop: String? = null,
+    val rating: Double? = null,
+)
+
+@Serializable
+data class TrendingIndiaResponseDto(
+    val success: Boolean = false,
+    val results: List<TrendingIndiaItemDto> = emptyList(),
+)

@@ -63,9 +63,9 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             try {
                 val feed = container.content.home()
                 _state.update { it.copy(loading = false, feed = feed) }
-                // Real Movies & TV Shows from AninetBox TMDB API (replaces old Blender demo movies).
-                val movies = runCatching { container.content.searchTmdb("avengers", "movie") }.getOrDefault(emptyList())
-                val tv = runCatching { container.content.searchTmdb("game", "tv") }.getOrDefault(emptyList())
+                // Real live India Trending Movies & TV Shows from AninetBox API.
+                val movies = runCatching { container.content.trendingIndia("movie") }.getOrDefault(emptyList())
+                val tv = runCatching { container.content.trendingIndia("tv") }.getOrDefault(emptyList())
                 _state.update { it.copy(realMovies = movies, realTvShows = tv) }
                 // Recommendations are optional: a failure here must not hide the home feed.
                 val recommended = runCatching { container.recommendations() }.getOrDefault(emptyList())

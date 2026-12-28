@@ -57,10 +57,14 @@ class ContentRepository(
     suspend fun browse(filters: Filters, page: Int, search: String? = null, genres: List<String>? = null): ContentPage {
         when (filters.category) {
             Category.MOVIES -> {
-                val query = search ?: "avengers"
-                val tmdbMovies = runCatching { searchTmdb(query, "movie") }.getOrDefault(emptyList())
-                val tmdbTv = if (search == null) runCatching { searchTmdb("game", "tv") }.getOrDefault(emptyList()) else emptyList()
-                val combined = (tmdbMovies + tmdbTv + localFilter(OpenMovies.all, filters, search)).distinctBy { it.id }
+                if (search != null) {
+                    val tmdbMovies = runCatching { searchTmdb(search, "movie") }.getOrDefault(emptyList())
+                    val combined = (tmdbMovies + localFilter(OpenMovies.all, filters, search)).distinctBy { it.id }
+                    return ContentPage(combined, false)
+                }
+                val indiaMovies = runCatching { trendingIndia("movie") }.getOrDefault(emptyList())
+                val indiaTv = runCatching { trendingIndia("tv") }.getOrDefault(emptyList())
+                val combined = (indiaMovies + indiaTv + localFilter(OpenMovies.all, filters, null)).distinctBy { it.id }
                 return ContentPage(combined, false)
             }
             Category.MY_VIDEOS -> return ContentPage(localFilter(myVideos.first(), filters, search), false)
@@ -99,6 +103,38 @@ class ContentRepository(
         val movies = runCatching { searchTmdb(query, "movie") }.getOrDefault(emptyList())
         val tv = runCatching { searchTmdb(query, "tv") }.getOrDefault(emptyList())
         return (movies + tv + local).distinctBy { it.id }
+    }
+
+    /** Fetches live India trending movies or TV shows from the AninetBox API. */
+    suspend fun trendingIndia(type: String = "all"): List<Content> = withContext(Dispatchers.IO) {
+        val url = "${ApiConfig.STREAM_BASE_URL}/api/trending/india?type=$type"
+        val request = Request.Builder().url(url).get().build()
+        val body = streamClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@withContext emptyList()
+            response.body?.string().orEmpty()
+        }
+        if (body.isBlank()) return@withContext emptyList()
+        val dto = AppJson.decodeFromString(TrendingIndiaResponseDto.serializer(), body)
+        dto.results.mapNotNull { item ->
+            val tmdbId = item.tmdbId ?: item.id.takeIf { it > 0 } ?: return@mapNotNull null
+            val isTv = item.type.equals("tv", ignoreCase = true)
+            val prefix = if (isTv) "tmdb-tv-" else "tmdb-movie-"
+            val cType = if (isTv) ContentType.WEB_SERIES else ContentType.MOVIE
+            val id = "$prefix$tmdbId"
+            val poster = item.poster
+            val backdrop = item.backdrop ?: poster
+            Content(
+                id = id,
+                title = item.title.ifBlank { "Untitled" },
+                type = cType,
+                poster = poster,
+                backdrop = backdrop,
+                description = item.overview.orEmpty(),
+                year = item.year?.toIntOrNull(),
+                rating = item.rating?.let { (it * 10).toInt() },
+                episodes = listOf(Episode("$id-1", 1, 1, if (isTv) "Episode 1" else "Full Movie", backdrop ?: poster)),
+            )
+        }
     }
 
     /** Searches real TMDB movies or TV shows via the AninetBox API. */
