@@ -98,6 +98,36 @@ fun HomeScreen(
     val films = OpenMovies.all
 
     Box(Modifier.fillMaxSize()) {
+        if (feed == null && state.error != null && !state.loading) {
+            // Clean full-screen offline state matching reference screenshot.
+            Column(
+                Modifier.fillMaxSize().padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(Icons.Rounded.CloudOff, null, tint = androidx.compose.ui.graphics.Color.White.copy(0.7f), modifier = Modifier.size(48.dp))
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    state.error ?: "Something went wrong. Please try again.",
+                    color = androidx.compose.ui.graphics.Color.White.copy(0.8f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = { vm.load(true) },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = androidx.compose.ui.graphics.Color.White,
+                        contentColor = androidx.compose.ui.graphics.Color.Black,
+                    ),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp),
+                ) {
+                    Text("Retry", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            return@Box
+        }
         PullToRefreshBox(isRefreshing = state.loading && feed != null, onRefresh = { vm.load(true) }, modifier = Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomPadding.current)) {
                 item {
