@@ -35,7 +35,7 @@ data class PlayerUiState(
     val moreMovies: List<Content> = emptyList(),
     val playing: Boolean = false,
     val buffering: Boolean = true,
-    val statusText: String = "Finding playable source...",
+    val statusText: String = "Loading Servers...",
     val position: Long = 0,
     val duration: Long = 0,
     val error: String? = null,
@@ -130,7 +130,7 @@ class PlayerViewModel(
         loadJob?.cancel()
         player.stop()
         player.clearMediaItems()
-        _state.update { it.copy(buffering = true, error = null, statusText = "Finding playable source...") }
+        _state.update { it.copy(buffering = true, error = null, statusText = "Loading Servers...") }
         loadJob = viewModelScope.launch {
             try {
                 settings = container.settings.current()
@@ -162,7 +162,7 @@ class PlayerViewModel(
                         seasons = found.seasons,
                         activeSeasonId = found.id,
                         buffering = true,
-                        statusText = "Finding playable source...",
+                        statusText = "Loading Servers...",
                         hasPrevious = found.episodes.getOrNull(index - 1)?.let { ep -> isStreamableSeries || ep.sources.isNotEmpty() } == true,
                         hasNext = found.episodes.getOrNull(index + 1)?.let { ep -> isStreamableSeries || ep.sources.isNotEmpty() } == true,
                         speed = settings.speed,
@@ -297,7 +297,7 @@ class PlayerViewModel(
         loadJob?.cancel()
         player.stop()
         player.clearMediaItems()
-        _state.update { it.copy(buffering = true, error = null, statusText = "Finding playable source...") }
+        _state.update { it.copy(buffering = true, error = null, statusText = "Loading Servers...") }
         loadJob = viewModelScope.launch {
             try {
                 val found = container.content.details(newContentId)
