@@ -325,7 +325,7 @@ fun PlayerScreen(
                 }
 
                 // Real Audio Language selector row synced with ExoPlayer's actual active audio track.
-                if (contentId.startsWith("al-")) {
+                if (contentId.startsWith("al-") || contentId.startsWith("tmdb-tv-") || contentId.startsWith("tmdb-movie-")) {
                     item {
                         val languages = listOf(
                             "ja" to "Sub (JA)",
@@ -1078,8 +1078,22 @@ private fun SettingsMenuRow(icon: ImageVector, title: String, value: String, onC
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(icon, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
-        Text(title, color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
-        Text(value, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            title,
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+            softWrap = false,
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            value,
+            color = Muted,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 110.dp),
+        )
         Icon(Icons.Rounded.ChevronRight, null, tint = Muted, modifier = Modifier.size(16.dp))
     }
 }
