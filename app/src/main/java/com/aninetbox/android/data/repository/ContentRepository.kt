@@ -115,7 +115,8 @@ class ContentRepository(
         }
         if (body.isBlank()) return@withContext emptyList()
         val dto = AppJson.decodeFromString(TrendingIndiaResponseDto.serializer(), body)
-        dto.results.mapNotNull { item ->
+        val items = dto.results.ifEmpty { dto.data?.results.orEmpty() }
+        items.mapNotNull { item ->
             val tmdbId = item.tmdbId ?: item.id.takeIf { it > 0 } ?: return@mapNotNull null
             val isTv = item.type.equals("tv", ignoreCase = true)
             val prefix = if (isTv) "tmdb-tv-" else "tmdb-movie-"

@@ -111,7 +111,13 @@ data class TrendingIndiaItemDto(
 )
 
 @Serializable
+data class TrendingIndiaDataDto(
+    val results: List<TrendingIndiaItemDto> = emptyList(),
+)
+
+@Serializable
 data class TrendingIndiaResponseDto(
     val success: Boolean = false,
     val results: List<TrendingIndiaItemDto> = emptyList(),
+    val data: TrendingIndiaDataDto? = null,
 )
