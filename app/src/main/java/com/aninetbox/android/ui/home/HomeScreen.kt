@@ -157,8 +157,8 @@ fun HomeScreen(
                     }
                 }
                 fun browse(category: Category, sort: SortBy): () -> Unit = { onNavigate(Routes.browse(category, sort)) }
-                item { ContentCarousel("Popular Movies", state.realMovies.ifEmpty { films }, onOpen, browse(Category.MOVIES, SortBy.POPULAR)) }
-                item { ContentCarousel("TV Shows", state.realTvShows, onOpen, browse(Category.MOVIES, SortBy.LATEST)) }
+                if (state.realMovies.isNotEmpty()) item { ContentCarousel("Popular Movies", state.realMovies, onOpen, browse(Category.MOVIES, SortBy.POPULAR)) }
+                if (state.realTvShows.isNotEmpty()) item { ContentCarousel("TV Shows", state.realTvShows, onOpen, browse(Category.MOVIES, SortBy.LATEST)) }
                 item { ContentCarousel("Trending Anime", feed?.trending.orEmpty(), onOpen, browse(Category.ALL, SortBy.TRENDING)) }
                 item { ContentCarousel("Popular Anime", feed?.popular.orEmpty(), onOpen, browse(Category.ANIME, SortBy.POPULAR)) }
                 item { ContentCarousel("Latest Anime", feed?.latest.orEmpty(), onOpen, browse(Category.ALL, SortBy.LATEST)) }

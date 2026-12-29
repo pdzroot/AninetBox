@@ -73,8 +73,8 @@ class DetailsViewModel(private val container: AppContainer, id: String) : ViewMo
                 _state.value = DetailsState(id, false, content)
                 val related = runCatching {
                     when {
-                        id.startsWith("tmdb-movie-") -> container.content.searchTmdb("spider", "movie")
-                        id.startsWith("tmdb-tv-") -> container.content.searchTmdb("game", "tv")
+                        id.startsWith("tmdb-movie-") -> container.content.trendingIndia("movie").shuffled()
+                        id.startsWith("tmdb-tv-") -> container.content.trendingIndia("tv").shuffled()
                         else -> container.recommendations()
                     }.filter { it.id != id }.take(12)
                 }.getOrDefault(emptyList())

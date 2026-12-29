@@ -37,6 +37,8 @@ fun SettingsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val s by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
     var confirmClear by remember { mutableStateOf<String?>(null) }
+    val prefs = remember { context.getSharedPreferences("aninetbox_prefs", android.content.Context.MODE_PRIVATE) }
+    var adultMode by remember { mutableStateOf(prefs.getBoolean("adult_mode", false)) }
     var autoUpdate by remember { mutableStateOf(true) }
     var checkingUpdate by remember { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<Pair<String, String>?>(null) } // tag to apkUrl
@@ -115,6 +117,11 @@ fun SettingsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit) {
             Toggle("Show subtitles", s.subtitles) { v -> set { it.copy(subtitles = v) } }
             Choice("Preferred subtitle language", listOf("English" to "en", "Hindi" to "hi", "Japanese" to "ja"), s.subtitleLanguage) { v ->
                 set { it.copy(subtitleLanguage = v) }
+            }
+            Group("Content")
+            Toggle("Adult mode (18+)", adultMode) { enabled ->
+                adultMode = enabled
+                prefs.edit().putBoolean("adult_mode", enabled).apply()
             }
             Group("Updates")
             Toggle("Auto update", autoUpdate) { autoUpdate = it }

@@ -537,62 +537,102 @@ fun PlayerScreen(
         var dlAudio by remember { mutableStateOf(state.selectedAudio) }
         var dlQuality by remember { mutableStateOf(720) }
         val audioOpts = listOf("ja" to "Sub (JA)", "en" to "Dub (EN)", "hi" to "Hindi", "ta" to "Tamil", "te" to "Telugu")
-        val qualityOpts = listOf(
-            360 to "360p · SD",
-            480 to "480p · SD",
-            720 to "720p · HD",
-            1080 to "1080p · Full HD",
-        )
-        AlertDialog(
-            onDismissRequest = { showDownloadDialog = false },
-            title = { Text(if (isMovieDialog) "Download ${state.title.ifBlank { "Movie" }}" else "Download Episode ${state.episodeNumber}") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Audio Language", style = MaterialTheme.typography.labelLarge, color = Muted)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(audioOpts, key = { it.first }) { (code, label) ->
-                            val selected = dlAudio == code
-                            Box(
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(if (selected) Violet else Color(0xFF23263A))
-                                    .clickable { dlAudio = code }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                            ) {
-                                Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
+        val realHeights = state.video.map { it.height }.filter { it > 0 }.distinct().sortedDescending()
+        val qualityOpts = if (realHeights.isNotEmpty()) {
+            realHeights.map { h -> h to "${h}p" }
+        } else {
+            listOf(1080 to "1080p · Full HD", 720 to "720p · HD", 480 to "480p · SD", 360 to "360p · SD")
+        }
+        androidx.compose.ui.window.Dialog(onDismissRequest = { showDownloadDialog = false }) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color(0xFF141522))
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                // Header with title + close button.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Download Options",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { showDownloadDialog = false }, modifier = Modifier.size(30.dp)) {
+                        Icon(Icons.Rounded.Close, "Close", tint = Color.White.copy(0.8f), modifier = Modifier.size(20.dp))
                     }
-                    Text("Quality", style = MaterialTheme.typography.labelLarge, color = Muted)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        qualityOpts.forEach { (q, label) ->
-                            val selected = dlQuality == q
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (selected) Violet.copy(alpha = 0.25f) else Color(0xFF1F2233))
-                                    .clickable { dlQuality = q }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(label, Modifier.weight(1f), color = Color.White)
-                                if (selected) Icon(Icons.Rounded.Check, null, tint = Violet, modifier = Modifier.size(18.dp))
-                            }
+                }
+                // Content preview card.
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1D1F30))
+                        .padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Artwork(state.episodes.firstOrNull { it.id == state.currentEpisodeId }?.thumbnail, state.title, Modifier.width(56.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)))
+                    Column(Modifier.weight(1f)) {
+                        Text(state.title.ifBlank { "Video" }, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (isMovieDialog) "Movie" else "Season ${state.seasonNumber} · Episode ${state.episodeNumber}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                // Language selector.
+                Text("LANGUAGE", color = Muted, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(audioOpts, key = { it.first }) { (code, label) ->
+                        val selected = dlAudio == code
+                        Box(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(if (selected) Color.White else Color(0xFF1D1F30))
+                                .clickable { dlAudio = code }
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                        ) {
+                            Text(label, color = if (selected) Color.Black else Color.White, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDownloadDialog = false
-                    vm.downloadCurrent(context, dlAudio, dlQuality)
-                }) { Text("Download Now") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDownloadDialog = false }) { Text("Cancel") }
-            },
-        )
+                // Quality selector.
+                Text("AVAILABLE QUALITIES", color = Muted, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    qualityOpts.forEach { (q, label) ->
+                        val selected = dlQuality == q
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) Violet.copy(alpha = 0.22f) else Color(0xFF1D1F30))
+                                .then(if (selected) Modifier.border(1.dp, Violet, RoundedCornerShape(12.dp)) else Modifier)
+                                .clickable { dlQuality = q }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
+                            if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = Violet, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+                // Primary download button.
+                Button(
+                    onClick = {
+                        showDownloadDialog = false
+                        vm.downloadCurrent(context, dlAudio, dlQuality)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                ) {
+                    Icon(Icons.Rounded.Download, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Download Now", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 
     menu?.let { current ->
